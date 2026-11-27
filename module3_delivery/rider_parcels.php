@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__ . "/../db.php";
+$conn = $GLOBALS['conn'];
 
 // Server-side check: must be logged in as rider
 if (!isset($_SESSION['user_id']) || $_SESSION['role'] !== 'rider') {

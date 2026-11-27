@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__ . "/../db.php";
+$conn = $GLOBALS['conn'];
 
 $tracking_number = isset($_GET['tracking_number']) ? trim($_GET['tracking_number']) : '';
 $history_records = [];

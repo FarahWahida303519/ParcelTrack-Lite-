@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__ . "/db.php";
+$conn = $GLOBALS['conn'];
 include __DIR__ . "/header.php";
 ?>
 

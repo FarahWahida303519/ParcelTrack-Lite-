@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__ . "/../db.php";
+$conn = $GLOBALS['conn'];
 
 // Server-side check: must be admin
 if (!isset($_SESSION['role']) || $_SESSION['role'] !== 'admin') {

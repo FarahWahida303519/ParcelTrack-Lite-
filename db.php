@@ -43,6 +43,9 @@ if (!@mysqli_select_db($conn, $db_name)) {
     mysqli_select_db($conn, $db_name);
 }
 
+// Make connection explicitly available in global scope for IDEs
+$GLOBALS['conn'] = $conn;
+
 // Start session if not started already
 if (session_status() === PHP_SESSION_NONE) {
     session_start();
