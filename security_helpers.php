@@ -327,13 +327,3 @@ function validatePasswordPolicy(string $password, string $username = ''): void
         throw new InvalidArgumentException('Security Policy P2: Password must not contain your username.');
     }
 }
-
-// ============================================================================
-// SECTION D: [MODULE 2 - Parcel Registration & Public Tracking] (Owner: Member 2)
-// Reserved for: Tracking number generator, parcel validation, public rate limiting
-// ============================================================================
-
-// ============================================================================
-// SECTION E: [MODULE 3 - Delivery Update & Admin Dashboard] (Owner: Member 3)
-// Reserved for: Proof photo MIME/size validation, private storage helpers
-// ============================================================================

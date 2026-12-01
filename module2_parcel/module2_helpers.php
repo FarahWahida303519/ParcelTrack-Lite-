@@ -2,22 +2,10 @@
 /**
  * module2_parcel/module2_helpers.php
  * Module 2 Dedicated Security Helpers (Owner: Farah Wahida - Member 2)
- *
- * PURPOSE:
- * Keeps all Module 2 security helpers inside module2_parcel/ so shared and
- * teammate files (Module 1 & Module 3) remain untouched.
- *
- * RUBRIC & LECTURE SLIDE ALIGNMENT:
- * - Item 2a Control 4 (A06:2025 Insecure Design, Slides 38-42 & 76):
- *     Cryptographically random tracking number (random_bytes) + IP rate limit on public lookups.
- * - Item 2a Control 5 (A05/A10:2025 & Principles, Slide 4 & 83):
- *     Strict server-side validation for recipient name, phone, address, weight, and tracking format.
- * - Item 2c (A10:2025 Mishandling of Exceptional Conditions, Slides 55-58 & 82):
- *     Throws clear InvalidArgumentException / RuntimeException errors handled safely by callers.
  */
 
 /**
- * [MODULE 2 - SETUP] Auto-create the tracking_attempts table if it does not exist yet.
+ * Auto-create the tracking_attempts table if it does not exist yet.
  * Used for A06:2025 public tracking rate limiting (stops automated tracking-number enumeration).
  */
 function ensureTrackingRateLimitTable(PDO $pdo): void
@@ -33,9 +21,8 @@ function ensureTrackingRateLimitTable(PDO $pdo): void
 }
 
 /**
- * [MODULE 2 - CONTROL 4] Cryptographically Secure Tracking Number Generator
+ *  Cryptographically Secure Tracking Number Generator
  *
- * WHY THIS IS SECURE (Case Study Section 8 & Slide 76 - A04/A06:2025):
  * - Replaces predictable rand(100000, 999999) or sequential IDs (TRK10001, TRK10002).
  * - Uses PHP's CSPRNG random_bytes(6) -> 12 uppercase hex chars (48 bits = 281 trillion possibilities).
  * - Attackers cannot guess or enumerate other customers' parcels.
@@ -60,9 +47,8 @@ function generateSecureTrackingNumber(PDO $pdo): string
 }
 
 /**
- * [MODULE 2 - CONTROL 5] Server-Side Validation: Recipient Name
+ * Server-Side Validation: Recipient Name
  *
- * RUBRIC LINK:
  * - Blocks empty values and overlong payloads (Item 2c Exception Handling & Item 3a Testing).
  * - Note: XSS characters are still HTML-encoded on output with e() (Defence in Depth, Slide 4).
  */
@@ -79,12 +65,10 @@ function validateRecipientName(string $name): string
 }
 
 /**
- * [MODULE 2 - CONTROL 5] Server-Side Validation: Recipient Phone Number
+ *Server-Side Validation: Recipient Phone Number
  *
- * RUBRIC LINK:
- * - Directly satisfies Item 2a ("server-side validation of phone") and Item 3a ("invalid phone format").
  * - Accepts valid Malaysian / standard phone formats like 017-8899001, 0123456789, +6012-3456789.
- * - Rejects letters, special symbols (e.g., abc-123!@#), and invalid digit counts.
+ * - Rejects letters, special symbols (abc-123!@#) and invalid digit counts.
  */
 function validateRecipientPhone(string $phone): string
 {
@@ -95,7 +79,7 @@ function validateRecipientPhone(string $phone): string
         throw new InvalidArgumentException('Invalid phone number format. Use 9–15 digits (e.g. 017-0001001 or +6012-3456789).');
     }
 
-    // Count actual digits (strip spaces, hyphens, and +) to ensure a realistic phone length
+    // Count actual digits (strip spaces, hyphens and +) to ensure a realistic phone length
     $digitsOnly = preg_replace('/\D/', '', $phone);
     $digitCount = strlen((string)$digitsOnly);
     if ($digitCount < 9 || $digitCount > 15) {
@@ -106,10 +90,8 @@ function validateRecipientPhone(string $phone): string
 }
 
 /**
- * [MODULE 2 - CONTROL 5] Server-Side Validation: Delivery Address
+ * Server-Side Validation: Delivery Address
  *
- * RUBRIC LINK:
- * - Directly satisfies Item 2c & Item 3a ("overlong address" test case).
  * - Prevents database truncation or denial-of-service from giant payloads.
  */
 function validateRecipientAddress(string $address): string
@@ -125,11 +107,9 @@ function validateRecipientAddress(string $address): string
 }
 
 /**
- * [MODULE 2 - CONTROL 5] Server-Side Validation: Parcel Weight (kg)
+ * Server-Side Validation: Parcel Weight (kg)
  *
- * RUBRIC LINK:
- * - Directly satisfies Item 2a ("server-side validation of weight") and Item 3a ("negative or non-numeric weight").
- * - Rejects text ("abc"), zero ("0"), negative values ("-2.5"), and unrealistic weights (> 500 kg).
+ * - Rejects text ("abc"), zero ("0"), negative values ("-2.5") and unrealistic weights (> 500 kg).
  */
 function validateParcelWeight(string $weightRaw): string
 {
@@ -148,13 +128,10 @@ function validateParcelWeight(string $weightRaw): string
 }
 
 /**
- * [MODULE 2 - CONTROL 5] Server-Side Validation: Public Tracking Number Format
+ * Server-Side Validation: Public Tracking Number Format
  *
- * RUBRIC LINK:
- * - Directly satisfies Item 2a ("strict format validation of tracking number") and Item 3a
- *   ("overlong or wrong-format input", "SQL injection in tracking field", "XSS script in tracking field").
  * - Accepts both legacy demo format (TRK10001) and new CSPRNG format (KC-A3F982B1C4D0).
- * - Blocks quotes, <script>, spaces, and > 32 char inputs BEFORE touching the database.
+ * - Blocks quotes, <script>, spaces and > 32 char inputs BEFORE touching the database.
  */
 function validateTrackingNumberFormat(string $tracking): string
 {
@@ -172,9 +149,8 @@ function validateTrackingNumberFormat(string $tracking): string
 }
 
 /**
- * [MODULE 2 - CONTROL 4] Anti-Enumeration Rate Limiter for Public Tracking
+ * Anti-Enumeration Rate Limiter for Public Tracking
  *
- * WHY THIS IS SECURE (A06:2025 Insecure Design, Slides 38-40 & Rubric Item 3a "many rapid lookups"):
  * - Limits each IP address to maximum 10 tracking lookups within a 15-minute window.
  * - Stops automated scripts from brute-forcing or scraping tracking statuses.
  */
@@ -193,7 +169,7 @@ function isPublicTrackingRateLimited(PDO $pdo, string $ipAddress): bool
 }
 
 /**
- * [MODULE 2 - CONTROL 4] Record a public tracking lookup attempt for rate limiting.
+ * Record a public tracking lookup attempt for rate limiting.
  */
 function recordPublicTrackingAttempt(PDO $pdo, string $ipAddress): void
 {
