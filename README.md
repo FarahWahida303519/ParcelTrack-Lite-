@@ -1,6 +1,5 @@
 # 📦 ParcelTrack Lite - Secure Parcel Tracking System
 **Course:** STTCK3033 Secure Software Development  
-**Case Study:** KirimCepat Sdn. Bhd. (Northern Malaysia Courier)  
 **Assessment:** Project (30%) – Practical Skills (CLO2, P4/D)  
 **Team Structure:** Group of Three (3) Members  
 
