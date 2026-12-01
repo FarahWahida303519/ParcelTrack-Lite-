@@ -83,12 +83,6 @@ include __DIR__ . "/../header.php";
 
         <div style="text-align: center; margin-top: 1.2rem; font-size: 0.9rem;">
             <p>Are you an online seller? <a href="register.php">Register here</a></p>
-            <p style="margin-top: 0.8rem; color: var(--text-muted); font-size: 0.8rem;">
-                Default demo accounts: <br>
-                Admin: <code>admin</code> / <code>admin123</code><br>
-                Seller: <code>seller1</code> / <code>seller123</code><br>
-                Rider: <code>rider1</code> / <code>rider123</code>
-            </p>
         </div>
     </div>
 </div>
