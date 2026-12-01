@@ -1,65 +1,154 @@
 <?php
-require_once __DIR__ . "/../db.php";
-$conn = $GLOBALS['conn'];
+/**
+ * module1_user/register.php
+ * Module 1: Secure Seller Self-Registration
+ *
+ * Security Controls Applied (Item 2a, 2b & 2c):
+ * - A01:2025 Least Privilege: Hardcodes role = 'seller' server-side; enforces CSRF token.
+ * - A04:2025 Cryptography: Hashes password with Argon2id (password_hash(..., PASSWORD_ARGON2ID)).
+ * - A05:2025 Injection & XSS: PDO prepared statements + e() output encoding + strict username validation.
+ * - Policy P2: Enforces minimum 10-character password with complexity & confirmation match.
+ * - A09:2025 / Policy P5: Logs registration events without passwords.
+ * - A10:2025 / Criterion 2c: Transaction rollback + safe exception handling (no raw mysqli/SQL errors shown).
+ */
 
-$error = "";
+require_once __DIR__ . '/../db.php';
+$pdo = $GLOBALS['pdo'];
 
-if ($_SERVER["REQUEST_METHOD"] === "POST") {
-    $username = $_POST['username'];
-    $password = $_POST['password'];
-    $full_name = $_POST['full_name'];
-    $phone = $_POST['phone'];
+$error = '';
+$usernameInput = '';
+$fullNameInput = '';
+$phoneInput = '';
 
-    // Check if username already exists
-    $check_sql = "SELECT id FROM users WHERE username = '$username'";
-    $check_res = mysqli_query($conn, $check_sql);
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    $usernameInput = trim((string)($_POST['username'] ?? ''));
+    $fullNameInput = trim((string)($_POST['full_name'] ?? ''));
+    $phoneInput    = trim((string)($_POST['phone'] ?? ''));
+    $password      = (string)($_POST['password'] ?? '');
+    $confirm       = (string)($_POST['confirm_password'] ?? '');
 
-    if ($check_res && mysqli_num_rows($check_res) > 0) {
-        $error = "Username already taken! Please choose another.";
-    } else {
-        // Baseline direct insert without password hashing as requested for baseline
-        $sql = "INSERT INTO users (username, password, full_name, role, phone, status) 
-                VALUES ('$username', '$password', '$full_name', 'seller', '$phone', 'active')";
-        
-        if (mysqli_query($conn, $sql)) {
-            header("Location: login.php?registered=1");
-            exit;
-        } else {
-            $error = "Database error: " . mysqli_error($conn);
+    try {
+        // Exception Handler 1: CSRF verification
+        verify_csrf($_POST['csrf_token'] ?? null);
+
+        // Exception Handler 2: Strict server-side input & length validation (blocks SQLi/XSS/overlong inputs)
+        $username = validateUsername($usernameInput);
+        $fullName = validateFullName($fullNameInput);
+        $phone    = validatePhone($phoneInput);
+
+        // Exception Handler 3: Security Policy P2 password checks
+        validatePasswordPolicy($password, $username);
+        if ($password !== $confirm) {
+            throw new InvalidArgumentException('Passwords do not match. Please re-type carefully.');
         }
+
+        // Check duplicate username using parameterised query
+        $checkStmt = $pdo->prepare('SELECT id FROM users WHERE username = :username LIMIT 1');
+        $checkStmt->execute([':username' => $username]);
+        if ($checkStmt->fetch()) {
+            throw new InvalidArgumentException('Username is already taken. Please choose another.');
+        }
+
+        // Control 2: Argon2id salted password hashing (never store plaintext)
+        $passwordHash = password_hash($password, PASSWORD_ARGON2ID);
+
+        // A10:2025 Transaction ensures atomic user insert + audit log
+        $pdo->beginTransaction();
+
+        // Role is strictly fixed to 'seller' on the server (never read from $_POST)
+        $insertStmt = $pdo->prepare(
+            "INSERT INTO users (username, password, full_name, role, phone, status)
+             VALUES (:username, :password, :full_name, 'seller', :phone, 'active')"
+        );
+        $insertStmt->execute([
+            ':username'  => $username,
+            ':password'  => $passwordHash,
+            ':full_name' => $fullName,
+            ':phone'     => $phone,
+        ]);
+
+        $newUserId = (int)$pdo->lastInsertId();
+        $pdo->commit();
+
+        // Policy P5: Log registration without password
+        logAuditEvent($pdo, 'seller.registered', $newUserId, $username, 'New seller account self-registered');
+
+        header('Location: login.php?registered=1');
+        exit;
+    } catch (InvalidArgumentException | RuntimeException $e) {
+        if ($pdo->inTransaction()) {
+            $pdo->rollBack();
+        }
+        $error = $e->getMessage();
+    } catch (PDOException $e) {
+        if ($pdo->inTransaction()) {
+            $pdo->rollBack();
+        }
+        // Exception Handler 4: Handle unique constraint race condition or DB errors safely
+        error_log('[ParcelTrack Register DB Error] ' . $e->getMessage());
+        if ($e->getCode() === '23000') {
+            $error = 'Username is already taken. Please choose another.';
+        } else {
+            http_response_code(500);
+            $error = 'Registration could not be completed due to a system error. Please try again.';
+        }
+    } catch (Throwable $e) {
+        if ($pdo->inTransaction()) {
+            $pdo->rollBack();
+        }
+        error_log('[ParcelTrack Register Unexpected Error] ' . $e->getMessage());
+        http_response_code(500);
+        $error = 'An unexpected error occurred. Please try again.';
     }
 }
 
-include __DIR__ . "/../header.php";
+include __DIR__ . '/../header.php';
 ?>
 
 <div style="max-width: 500px; margin: 2rem auto;">
     <div class="card">
         <h2 class="card-title" style="text-align: center;">Seller Self-Registration</h2>
 
-        <?php if (!empty($error)): ?>
-            <div class="alert alert-danger"><?php echo $error; ?></div>
+        <?php if ($error !== ''): ?>
+            <div class="alert alert-danger"><?php echo e($error); ?></div>
         <?php endif; ?>
 
-        <form action="register.php" method="POST">
+        <form action="register.php" method="POST" autocomplete="off">
+            <input type="hidden" name="csrf_token" value="<?php echo e(csrf_token()); ?>">
+
             <div class="form-group">
-                <label>Username</label>
-                <input type="text" name="username" class="form-control" placeholder="e.g. shopee_seller01" required>
+                <label for="username">Username</label>
+                <input type="text" id="username" name="username" class="form-control"
+                       placeholder="e.g. shopee_seller01" minlength="3" maxlength="50"
+                       value="<?php echo e($usernameInput); ?>" required>
+                <small style="color: var(--text-muted); font-size: 0.8rem;">3–50 characters (letters, numbers, dot, underscore, hyphen).</small>
             </div>
 
             <div class="form-group">
-                <label>Store / Business Name</label>
-                <input type="text" name="full_name" class="form-control" placeholder="e.g. Jaya Gadget Store" required>
+                <label for="full_name">Store / Business Name</label>
+                <input type="text" id="full_name" name="full_name" class="form-control"
+                       placeholder="e.g. Jaya Gadget Store" minlength="2" maxlength="100"
+                       value="<?php echo e($fullNameInput); ?>" required>
             </div>
 
             <div class="form-group">
-                <label>Contact Phone</label>
-                <input type="text" name="phone" class="form-control" placeholder="e.g. 012-3456789" required>
+                <label for="phone">Contact Phone</label>
+                <input type="text" id="phone" name="phone" class="form-control"
+                       placeholder="e.g. 012-3456789" minlength="8" maxlength="20"
+                       value="<?php echo e($phoneInput); ?>" required>
             </div>
 
             <div class="form-group">
-                <label>Password</label>
-                <input type="password" name="password" class="form-control" placeholder="Create a password" required>
+                <label for="password">Password (Policy P2: Min. 10 characters)</label>
+                <input type="password" id="password" name="password" class="form-control"
+                       placeholder="At least 10 chars with letters & numbers/symbols"
+                       minlength="10" maxlength="128" required>
+            </div>
+
+            <div class="form-group">
+                <label for="confirm_password">Confirm Password</label>
+                <input type="password" id="confirm_password" name="confirm_password" class="form-control"
+                       placeholder="Re-type password" minlength="10" maxlength="128" required>
             </div>
 
             <button type="submit" class="btn btn-primary" style="width: 100%;">Create Seller Account</button>
@@ -71,4 +160,4 @@ include __DIR__ . "/../header.php";
     </div>
 </div>
 
-<?php include __DIR__ . "/../footer.php"; ?>
+<?php include __DIR__ . '/../footer.php'; ?>

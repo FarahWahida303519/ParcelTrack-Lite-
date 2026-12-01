@@ -1,13 +1,12 @@
 <?php
 require_once __DIR__ . "/db.php";
-$conn = $GLOBALS['conn'];
 include __DIR__ . "/header.php";
 ?>
 
 <div class="card" style="text-align: center; padding: 2.5rem 1.5rem;">
     <h1 style="color: var(--primary); margin-bottom: 0.8rem;">Welcome to ParcelTrack Lite</h1>
     <p style="color: var(--text-muted); max-width: 650px; margin: 0 auto 1.5rem auto;">
-        Fast, reliable parcel tracking system for <strong>KirimCepat Sdn. Bhd.</strong> 
+        Fast, reliable parcel tracking system for <strong>KirimCepat Sdn. Bhd.</strong>
         Serving e-commerce sellers on Shopee and Lazada across Northern Malaysia.
     </p>
 
@@ -28,7 +27,8 @@ include __DIR__ . "/header.php";
             <a href="module1_user/register.php" class="btn btn-secondary" style="padding: 0.8rem 1.5rem;">Seller Registration</a>
         </div>
     <?php else: ?>
-        <p style="font-weight: 500;">Logged in as <strong><?php echo $_SESSION['username']; ?></strong> (<?php echo ucfirst($_SESSION['role']); ?>)</p>
+        <!-- Escaped with e() to prevent XSS (A05:2025) -->
+        <p style="font-weight: 500;">Logged in as <strong><?php echo e($_SESSION['username'] ?? ''); ?></strong> (<?php echo e(ucfirst($_SESSION['role'] ?? '')); ?>)</p>
         <div style="margin-top: 1rem;">
             <?php if ($_SESSION['role'] === 'seller'): ?>
                 <a href="module2_parcel/my_parcels.php" class="btn btn-primary">Go to My Parcels</a>
