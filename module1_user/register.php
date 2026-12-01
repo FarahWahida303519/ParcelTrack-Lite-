@@ -110,7 +110,7 @@ include __DIR__ . '/../header.php';
         <h2 class="card-title" style="text-align: center;">Seller Self-Registration</h2>
 
         <?php if ($error !== ''): ?>
-            <div class="alert alert-danger"><?php echo e($error); ?></div>
+        <div class="alert alert-danger"><?php echo e($error); ?></div>
         <?php endif; ?>
 
         <form action="register.php" method="POST" autocomplete="off">
@@ -118,37 +118,36 @@ include __DIR__ . '/../header.php';
 
             <div class="form-group">
                 <label for="username">Username</label>
-                <input type="text" id="username" name="username" class="form-control"
-                       placeholder="e.g. shopee_seller01" minlength="3" maxlength="50"
-                       value="<?php echo e($usernameInput); ?>" required>
-                <small style="color: var(--text-muted); font-size: 0.8rem;">3–50 characters (letters, numbers, dot, underscore, hyphen).</small>
+                <input type="text" id="username" name="username" class="form-control" placeholder="Enter Your Username"
+                    minlength="3" maxlength="50" value="<?php echo e($usernameInput); ?>" required>
+                <small style="color: var(--text-muted); font-size: 0.8rem;">3–50 characters (letters, numbers, dot,
+                    underscore, hyphen).</small>
             </div>
 
             <div class="form-group">
                 <label for="full_name">Store / Business Name</label>
                 <input type="text" id="full_name" name="full_name" class="form-control"
-                       placeholder="e.g. Jaya Gadget Store" minlength="2" maxlength="100"
-                       value="<?php echo e($fullNameInput); ?>" required>
+                    placeholder="Enter Store or Business Name" minlength="2" maxlength="100"
+                    value="<?php echo e($fullNameInput); ?>" required>
             </div>
 
             <div class="form-group">
                 <label for="phone">Contact Phone</label>
-                <input type="text" id="phone" name="phone" class="form-control"
-                       placeholder="e.g. 012-3456789" minlength="8" maxlength="20"
-                       value="<?php echo e($phoneInput); ?>" required>
+                <input type="text" id="phone" name="phone" class="form-control" placeholder="Enter Contact Phone"
+                    minlength="8" maxlength="20" value="<?php echo e($phoneInput); ?>" required>
             </div>
 
             <div class="form-group">
-                <label for="password">Password (Policy P2: Min. 10 characters)</label>
+                <label for="password">Password (Min. 10 characters)</label>
                 <input type="password" id="password" name="password" class="form-control"
-                       placeholder="At least 10 chars with letters & numbers/symbols"
-                       minlength="10" maxlength="128" required>
+                    placeholder="At least 10 chars with letters & numbers/symbols" minlength="10" maxlength="128"
+                    required>
             </div>
 
             <div class="form-group">
                 <label for="confirm_password">Confirm Password</label>
                 <input type="password" id="confirm_password" name="confirm_password" class="form-control"
-                       placeholder="Re-type password" minlength="10" maxlength="128" required>
+                    placeholder="Re-type password" minlength="10" maxlength="128" required>
             </div>
 
             <button type="submit" class="btn btn-primary" style="width: 100%;">Create Seller Account</button>
