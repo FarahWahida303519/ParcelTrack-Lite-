@@ -41,30 +41,30 @@ include __DIR__ . "/header.php";
     <?php endif; ?>
 </div>
 
-<!-- Overview Cards for the 3 Modules -->
+<!-- Overview Cards -->
 <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 1.5rem;">
     <div class="card">
-        <h3 class="card-title">Module 1: User Management</h3>
+        <h3 class="card-title">User Management</h3>
         <p style="font-size: 0.9rem; color: var(--text-muted); margin-bottom: 1rem;">
             Handles Seller registration, Admin-managed Rider accounts, secure role assignment, and password management.
         </p>
-        <a href="module1_user/login.php" class="btn btn-secondary btn-sm">Access Module 1</a>
+        <a href="module1_user/login.php" class="btn btn-secondary btn-sm">Access User Management</a>
     </div>
 
     <div class="card">
-        <h3 class="card-title">Module 2: Parcel & Tracking</h3>
+        <h3 class="card-title">Parcel &amp; Tracking</h3>
         <p style="font-size: 0.9rem; color: var(--text-muted); margin-bottom: 1rem;">
             Enables Sellers to register parcels and view/search own records. Provides public unauthenticated tracking.
         </p>
-        <a href="module2_parcel/public_track.php" class="btn btn-secondary btn-sm">Access Module 2</a>
+        <a href="module2_parcel/public_track.php" class="btn btn-secondary btn-sm">Access Parcel &amp; Tracking</a>
     </div>
 
     <div class="card">
-        <h3 class="card-title">Module 3: Delivery & Dashboard</h3>
+        <h3 class="card-title">Delivery &amp; Dashboard</h3>
         <p style="font-size: 0.9rem; color: var(--text-muted); margin-bottom: 1rem;">
             Admin parcel dispatching, Rider delivery status updates with photo proof of delivery, and management dashboard.
         </p>
-        <a href="module3_delivery/admin_dashboard.php" class="btn btn-secondary btn-sm">Access Module 3</a>
+        <a href="module3_delivery/admin_dashboard.php" class="btn btn-secondary btn-sm">Access Delivery &amp; Dashboard</a>
     </div>
 </div>
 
