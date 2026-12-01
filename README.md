@@ -10,7 +10,7 @@
 
 | Member | Matric No. | Module Assigned | Functional Scope |
 | :--- | :--- | :--- | :--- |
-| **Member 1** | *(Matric No.)* | **Module 1:** Login & User Management | Auth (Login/Logout), Seller self-registration, Admin-managed Rider accounts, Change password. |
+| **Member 1** | *Hannah(306871)* | **Module 1:** Login & User Management | Auth (Login/Logout), Seller self-registration, Admin-managed Rider accounts, Change password. |
 | **Member 2** | *Farah Wahida(303519)* | **Module 2:** Parcel Registration & Tracking | Parcel registration, unique tracking generator, Seller parcel search, Public tracking page. |
 | **Member 3** | *(Matric No.)* | **Module 3:** Delivery Update & Admin Dashboard | Parcel dispatch/assignment, Rider deliveries, Proof-of-delivery photo upload, Admin metrics dashboard. |
 
