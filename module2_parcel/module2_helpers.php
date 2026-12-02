@@ -1,12 +1,11 @@
 <?php
 /**
- * module2_parcel/module2_helpers.php
- * Module 2 Dedicated Security Helpers (Owner: Farah Wahida - Member 2)
+ * 
  */
 
 /**
  * Auto-create the tracking_attempts table if it does not exist yet.
- * Used for A06:2025 public tracking rate limiting (stops automated tracking-number enumeration).
+ * Used for public tracking rate limiting (stops automated tracking-number enumeration).
  */
 function ensureTrackingRateLimitTable(PDO $pdo): void
 {
@@ -42,15 +41,15 @@ function generateSecureTrackingNumber(PDO $pdo): string
         }
     }
 
-    // Fail closed if collision occurs repeatedly (A10:2025)
+    // Fail closed if collision occurs repeatedly 
     throw new RuntimeException('Unable to generate a unique tracking number right now. Please try again.');
 }
 
 /**
  * Server-Side Validation: Recipient Name
  *
- * - Blocks empty values and overlong payloads (Item 2c Exception Handling & Item 3a Testing).
- * - Note: XSS characters are still HTML-encoded on output with e() (Defence in Depth, Slide 4).
+ * - Blocks empty values and overlong payloads 
+ * -  XSS characters are still HTML-encoded on output with e() (Defence in Depth, Slide 4).
  */
 function validateRecipientName(string $name): string
 {

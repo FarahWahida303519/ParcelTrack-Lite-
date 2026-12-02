@@ -7,13 +7,10 @@
  * - [SHARED CORE]: Session security, global exception handler, security headers, e(), CSRF,
  *                  requireLogin(), requireRole(), logAuditEvent() -> Shared by M1, M2, M3.
  * - [MODULE 1 ONLY]: Login brute-force rate limiting & user/password validators (Member 1).
- * - [MODULE 2 SECTION]: Reserved below for Parcel & Public Tracking helpers (Member 2).
- * - [MODULE 3 SECTION]: Reserved below for Delivery Update & Proof Upload helpers (Member 3).
  */
 
 // ============================================================================
 // SECTION A: [SHARED CORE] Session Hardening, Error Handling, Headers, XSS & CSRF
-// Used by: Module 1, Module 2, Module 3
 // ============================================================================
 
 if (session_status() === PHP_SESSION_NONE && !headers_sent()) {
