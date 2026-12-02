@@ -1,6 +1,6 @@
 <?php
 /**
- * Module 2: Secure Parcel Registration (Owner: Farah Wahida - Member 2)
+ * Module 2: Secure Parcel Registration 
  */
 
 require_once __DIR__ . '/../db.php';

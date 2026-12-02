@@ -1,13 +1,13 @@
 <?php
 /**
- * Module 2: Seller Parcel Inventory & Search (Owner: Farah Wahida - Member 2)
+ * Module 2: Seller Parcel Inventory & Search
  */
 
 require_once __DIR__ . '/../db.php';
 $pdo = $GLOBALS['pdo'];
 
 // ============================================================================
-// CONTROL 3 (A01:2025 & Policy P1): Server-Side Role Enforcement
+//  Server-Side Role Enforcement
 // ============================================================================
 requireRole($pdo, '../module1_user/login.php', 'seller');
 
@@ -30,19 +30,19 @@ $allowedSorts = [
 ];
 
 try {
-    // Exception Handler 1: Bound search input length (blocks overlong search payloads)
+    // Exception Handler : Bound search input length (blocks overlong search payloads)
     $searchLen = function_exists('mb_strlen') ? mb_strlen($search, 'UTF-8') : strlen($search);
     if ($searchLen > 100) {
         throw new InvalidArgumentException('Search keyword must be 100 characters or fewer.');
     }
 
-    // Exception Handler 2: Reject tampered sort parameter outside allow-list
+    // Exception Handler : Reject tampered sort parameter outside allow-list
     if (!array_key_exists($sortKey, $allowedSorts)) {
         $sortKey = 'newest';
     }
     $orderBySql = $allowedSorts[$sortKey];
 
-    // Control 1 & Control 3 (A05 + A01): Parameterised query scoped strictly to seller_id
+    //  Parameterised query scoped strictly to seller_id
     if ($search !== '') {
         $likeParam = '%' . $search . '%';
         $stmt = $pdo->prepare(
@@ -74,12 +74,12 @@ try {
     $error = $e->getMessage();
     $search = '';
 } catch (PDOException $e) {
-    // Exception Handler 3: Log SQL error privately, show generic message
+    //  Log SQL error privately, show generic message
     error_log('[ParcelTrack My Parcels DB Error] ' . $e->getMessage());
     http_response_code(500);
     $error = 'Unable to load your parcels right now. Please try again later.';
 } catch (Throwable $e) {
-    // Exception Handler 4 (A10:2025): Catch-all fail closed
+    //  Catch-all fail closed
     error_log('[ParcelTrack My Parcels Unexpected Error] ' . $e->getMessage());
     http_response_code(500);
     $error = 'An unexpected error occurred while loading parcels.';
@@ -155,7 +155,7 @@ include __DIR__ . '/../header.php';
                             elseif ($status === 'Failed') $statusClass = 'badge-failed';
                         ?>
                 <tr>
-                    <!-- Control 2 (A05:2025, Slide 34 & 77): Every DB field encoded with e() to block Stored XSS -->
+                    <!--  Every DB field encoded with e() to block Stored XSS -->
                     <td><strong><?php echo e($p['tracking_number']); ?></strong></td>
                     <td><?php echo e($p['recipient_name']); ?></td>
                     <td><?php echo e($p['recipient_phone']); ?></td>

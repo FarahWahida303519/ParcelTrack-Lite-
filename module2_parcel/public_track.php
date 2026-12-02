@@ -1,6 +1,6 @@
 <?php
 /**
- * Module 2: Secure Public Parcel Tracking (Owner: Farah Wahida - Member 2)
+ * Module 2: Secure Public Parcel Tracking 
  *
  */
 
