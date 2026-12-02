@@ -81,33 +81,43 @@ Open your browser to: **[http://localhost:8000](http://localhost:8000)**
 ```text
 ParcelTrack-Lite-/
 │
-├── database.sql                  # Complete MySQL schema, foreign keys & seed data
-├── db.php                        # Shared database connection & session handler
-├── style.css                     # Responsive CSS design (cards, tables, badges)
-├── header.php                    # Dynamic navigation bar with role-based links
-├── footer.php                    # Shared footer component
-├── index.php                     # Landing page with instant public tracking
-├── README.md                     # Project documentation & setup instructions
+├── database.sql                  # MySQL schema, foreign keys, and seed data
+├── db.php                        # Shared database connection and session handler
+├── security_helpers.php          # Shared security helpers: sessions, access control, CSRF, output encoding, and audit logging
+├── style.css                     # Responsive styles
+├── header.php                    # Shared navigation with role-based links
+├── footer.php                    # Shared footer
+├── index.php                     # Landing page with public tracking search
+├── README.md                     # Setup guide, project details, and architecture
+├── Marking_Sheet_STTCK3033_ParcelTrack_3Members.xlsx # Project marking sheet
+├── ParcelTrack_case_study_3Members.docx.pdf          # Three-member case study
+├── Rubric_Project_STTCK3033_ParcelTrack (1).docx.pdf # Project rubric
 │
-├── uploads/                      # Storage folder for Proof-of-Delivery photos
+├── uploads/                      # Project upload folder; private proof storage is configured separately
 │
-├── module1_user/                 # [MEMBER 1] Login & User Management
-│   ├── login.php                 # Unified authentication with role-based redirection
-│   ├── logout.php                # Session destruction and logout script
+├── module1_user/                 # [MEMBER 1] Login and User Management
+│   ├── login.php                 # Login with role-based redirection
+│   ├── logout.php                # Logout and session cleanup
 │   ├── register.php              # Seller self-registration
-│   ├── admin_create_rider.php    # Admin creates new rider accounts (with custom password)
-│   └── change_password.php       # Password update for authenticated users
+│   ├── admin_create_rider.php    # Admin creates rider accounts
+│   ├── change_password.php       # Password change
+│   ├── audit_logs.php            # Admin audit log viewer
+│   └── rider_form.js             # Rider form client-side behavior
 │
-├── module2_parcel/               # [MEMBER 2] Parcel Registration & Public Tracking
-│   ├── register_parcel.php       # Seller parcel registration (auto-generates tracking #)
-│   ├── my_parcels.php            # Seller parcel inventory with search filter
-│   └── public_track.php          # Public tracking (PDPA compliant - hides customer PII)
+├── module2_parcel/               # [MEMBER 2] Parcel Registration and Tracking
+│   ├── module2_helpers.php       # Input validation, secure tracking numbers, and tracking rate limiting
+│   ├── register_parcel.php       # Seller parcel registration
+│   ├── my_parcels.php            # Seller parcel list and search
+│   ├── view_parcel.php           # Seller parcel detail view
+│   └── public_track.php          # Public parcel tracking
 │
-└── module3_delivery/             # [MEMBER 3] Delivery Update & Admin Dashboard
-    ├── admin_assign.php          # Admin dispatches parcels to riders
-    ├── rider_parcels.php         # Rider view of assigned deliveries
-    ├── update_status.php         # Rider updates status & uploads proof-of-delivery photo
-    └── admin_dashboard.php       # Real-time metrics summary by status & inventory list
+└── module3_delivery/             # [MEMBER 3] Delivery Updates and Admin Dashboard
+    ├── admin_assign.php          # Admin assigns parcels to riders
+    ├── rider_parcels.php         # Rider views assigned deliveries
+    ├── update_status.php         # Rider updates status and uploads proof photo
+    ├── view_proof.php            # Serves authorized proof-of-delivery photos
+    ├── module3_helpers.php       # Status validation and secure proof-photo handling
+    └── admin_dashboard.php       # Parcel metrics and inventory dashboard
 ```
 
 ---
