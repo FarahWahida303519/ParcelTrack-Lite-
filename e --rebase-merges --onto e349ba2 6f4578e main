@@ -1,0 +1,15 @@
+* [33m23f90fc[m[33m ([m[1;36mHEAD[m[33m -> [m[1;32mmain[m[33m, [m[1;32mbackup-main-before-history-rewrite[m[33m)[m Correction spelling
+*   [33m783f315[m[33m ([m[1;32mbackup-before-removing-module3[m[33m)[m Merge branch 'main' of https://github.com/FarahWahida303519/ParcelTrack-Lite-
+[32m|[m[33m\[m  
+[32m|[m * [33mc1f9396[m Remove case study information from README
+* [33m|[m [33mae479eb[m Update Secure for Module 2
+[33m|[m[33m/[m  
+* [33m384c8b9[m Fix the problem interface log in.php
+* [33ma2c97ef[m Adjust Secure Code for Module 2
+* [33m6f4578e[m Harden Module 3 (Delivery Update & Admin Dashboard) with OWASP Top 10:2025 controls and exception handling
+* [33me349ba2[m Module 2: Harden public tracking with rate limiting, format validation, and PDPA masking
+* [33m18f40e3[m Module 2: Secure parcel search, XSS output encoding, and anti-IDOR parcel view
+* [33mba1da42[m Module 2: Secure parcel registration with PDO, CSRF, validation, and transaction handling
+* [33mf9c763f[m Module 2: Add validation, CSPRNG tracking generator, and rate-limit helpers
+*   [33m6d3c669[m Merge branch 'main' of https://github.com/FarahWahida303519/ParcelTrack-Lite-
+[34m|[m[35m\[m  
