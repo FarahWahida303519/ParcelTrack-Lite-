@@ -18,7 +18,8 @@
 ## 🚀 1. Quick Installation & Setup Guide
 
 ### Prerequisites
-* **XAMPP** or **Laragon** (PHP 8.0+ and MySQL / MariaDB).
+* **XAMPP** or **Laragon** (PHP 8.0+ with Argon2id support and MySQL / MariaDB).
+* PHP extensions: `pdo_mysql`, `mysqli`, `mbstring` and `fileinfo`.
 * Web Browser (Chrome, Firefox, or Edge).
 
 ---
@@ -43,7 +44,9 @@ cd ParcelTrack-Lite-
 > * **Host:** `localhost`
 > * **Database Name:** `parceltrack_db`
 > * **Username:** `root`
-> * **Password:** `""` *(empty)*
+> * **Password:** `""` *(empty; local development default)*
+>
+> Override these defaults using `PARCELTRACK_DB_HOST`, `PARCELTRACK_DB_NAME`, `PARCELTRACK_DB_USER` and `PARCELTRACK_DB_PASS`. Keep credentials outside source code. For deployment, use a dedicated database account with only the permissions the application needs; database/table creation in `db.php` also needs to be moved to an installation step.
 
 ---
 
@@ -51,7 +54,7 @@ cd ParcelTrack-Lite-
 
 You can run the application using either method:
 
-#### Method A: Built-in PHP Server (Recommended - Fastest)
+#### Method A: Built-in PHP Server (Local Development)
 Open your terminal in the project directory and run:
 ```bash
 php -S localhost:8000
@@ -65,14 +68,30 @@ Open your browser to: **[http://localhost:8000](http://localhost:8000)**
 
 ---
 
-## 🔑 2. Pre-Configured Test Accounts
+## 🔑 2. Test Accounts and Admin Setup
 
 | Role | Username | Password | Features & Accessible Pages |
 | :--- | :--- | :--- | :--- |
-| **Admin** | `admin` | `admin123` | • Overview Analytics: [`admin_dashboard.php`](module3_delivery/admin_dashboard.php)<br>• Assign Parcels to Riders: [`admin_assign.php`](module3_delivery/admin_assign.php)<br>• Create Rider Accounts: [`admin_create_rider.php`](module1_user/admin_create_rider.php) |
-| **Seller** | `seller1` | `seller123` | • Register New Parcels: [`register_parcel.php`](module2_parcel/register_parcel.php)<br>• View & Search Own Parcels: [`my_parcels.php`](module2_parcel/my_parcels.php) |
-| **Rider** | `rider1` | `rider123` | • View Assigned Deliveries: [`rider_parcels.php`](module3_delivery/rider_parcels.php)<br>• Update Status & Upload Proof: [`update_status.php`](module3_delivery/update_status.php) |
+| **Admin** | `admin` | Set a known password hash before use | • Overview Analytics: [`admin_dashboard.php`](module3_delivery/admin_dashboard.php)<br>• Assign Parcels to Riders: [`admin_assign.php`](module3_delivery/admin_assign.php)<br>• Create Rider Accounts: [`admin_create_rider.php`](module1_user/admin_create_rider.php) |
+| **Seller** | `seller1` | Set a known password hash or self-register | • Register New Parcels: [`register_parcel.php`](module2_parcel/register_parcel.php)<br>• View & Search Own Parcels: [`my_parcels.php`](module2_parcel/my_parcels.php) |
+| **Rider** | `rider1` | Set a known password hash or create through Admin | • View Assigned Deliveries: [`rider_parcels.php`](module3_delivery/rider_parcels.php)<br>• Update Status & Upload Proof: [`update_status.php`](module3_delivery/update_status.php) |
 | **Public** | *(No login)* | *(No login)* | • Public Parcel Tracking: [`public_track.php`](module2_parcel/public_track.php)<br>*(Try sample tracking number: `TRK10001`)* |
+
+---
+
+### Setting up an admin account
+
+There is no public admin registration page. The `users` table stores all accounts with a `role` of `admin`, `seller` or `rider`. Provision the initial admin through the database with `role = admin`, `status = active` and a password hash.
+
+The previously documented `admin123` password does not match the admin hash in `database.sql`. Seed-account passwords are therefore not advertised as working credentials here. Generate a hash locally for a password you choose:
+
+```powershell
+C:\xampp\php\php.exe -r "echo password_hash('YOUR_NEW_PASSWORD', PASSWORD_ARGON2ID);"
+```
+
+Replace the placeholder before running. In phpMyAdmin, edit only the intended account and paste the complete generated hash into its `password` field. Keep the field's Function option unset. Log in using the original password, not the hash. Do not store plaintext passwords in the database or commit real credentials.
+
+Sellers can use self-registration; admins can create riders through the application. Existing short or plaintext seed passwords are not automatically repaired by changing the minimum password length. Re-importing `database.sql` can overwrite seeded password hashes and account statuses; avoid re-importing it into an existing database just to reset one account.
 
 ---
 
@@ -109,7 +128,9 @@ ParcelTrack-Lite-/
 │   ├── register_parcel.php       # Seller parcel registration
 │   ├── my_parcels.php            # Seller parcel list and search
 │   ├── view_parcel.php           # Seller parcel detail view
-│   └── public_track.php          # Public parcel tracking
+│   ├── public_track.php          # Public parcel tracking without recipient details
+│   ├── retention_cleanup.php     # CLI-only recipient anonymisation; dry-run by default
+│   └── SECURITY.md               # Module 2 security controls and test guidance
 │
 └── module3_delivery/             # [MEMBER 3] Delivery Updates and Admin Dashboard
     ├── admin_assign.php          # Admin assigns parcels to riders
@@ -142,12 +163,12 @@ ParcelTrack-Lite-/
 
 ---
 
-## 📜 5. Security Policies Compliance (KirimCepat Sdn. Bhd.)
+## 📜 5. Security Policies and Current Status (KirimCepat Sdn. Bhd.)
 
 * **Policy P1 (Access Control):** Strict least-privilege enforcement. Sellers only see their own parcels; Riders only see parcels assigned to them; Admin features are restricted on the server.
 * **Policy P2 (Password & Authentication):** The assignment requires at least 10 characters. The current application uses a user-requested minimum of 6 characters (maximum 128) during registration, rider creation and password changes. This override does not meet the assignment's 10-character minimum; restore 10 for Policy P2 compliance.
-* **Policy P3 (Personal Data Protection - PDPA 2010):** Consumer names, phone numbers, and delivery addresses are kept strictly confidential. The public tracking page displays **only** status, date, and time.
-* **Policy P4 (Secure Development):** No sensitive credentials written into production code. Test databases use synthetic dummy customer data.
+* **Policy P3 (Personal Data Protection):** Public tracking excludes recipient names, phone numbers, addresses and free-text notes. Authorised screens check roles and parcel ownership. A CLI command can anonymise recipient fields and history notes 12 months after the latest delivery. Regular execution and proof-photo/backup retention still need to be arranged. Recipient fields currently have no application-level encryption; this is not a claim of complete legal or policy compliance.
+* **Policy P4 (Secure Development):** Database credentials can be supplied through environment variables. Use fictional recipient data for tests and keep passwords, keys and private configuration out of source control.
 * **Policy P5 (Logging & Accountability):** Every delivery status transition is timestamped and recorded in `parcel_status_history` with the user ID responsible.
 
 ---
@@ -163,6 +184,63 @@ ParcelTrack-Lite-/
        ↓
 [4. Delivered or Failed] --> Rider completes delivery and uploads Proof-of-Delivery photo (JPG/PNG).
 ```
+
+---
+
+## 🔒 7. Module 2 Security Controls
+
+| Protection | Implementation |
+| :--- | :--- |
+| Server-side role checks | Only active Sellers can register parcels or use seller parcel pages. |
+| Parcel ownership / anti-IDOR | Seller searches use the session seller ID. Detail pages check ownership before displaying personal data and return 404 for missing or unauthorised parcels. |
+| SQL injection prevention | PDO prepared statements bind search, tracking and parcel values. Sort columns use a fixed allow-list. |
+| XSS prevention | `e()` HTML-encodes displayed recipient data, search input and error messages. |
+| CSRF prevention | Registration verifies a session-bound token before writing data. |
+| Server-side validation | Recipient name: 2–100 characters; phone: 9–15 digits in the accepted format; address: 5–300 characters; weight: 0.01–500.00 kg. |
+| Unpredictable tracking numbers | `random_bytes(6)` produces a `KC-` prefix followed by 12 uppercase hexadecimal characters. The database also enforces uniqueness. |
+| Public lookup limits | After 10 lookups from an IP within 15 minutes, further lookups receive HTTP 429. This limit applies to public tracking, not parcel-registration submissions. |
+| Public privacy | The lookup retrieves tracking/status information and history status/timestamps without recipient fields or history notes. |
+| Safe database errors | `PDOException` is caught before its parent `RuntimeException`; SQL details go to server logs and users see a generic message. |
+| Consistent writes | Parcel creation and its initial history entry are committed together or rolled back together. |
+| Security audit events | Creation, role/ownership denials and public tracking rate-limit events are logged without full recipient addresses or phone numbers. |
+
+Password hashing is handled by Module 1 using Argon2id. HTML encoding and random tracking IDs are not encryption. See [Module 2 security guidance](module2_parcel/SECURITY.md) for details and test cases.
+
+---
+
+## 🗓️ 8. Recipient Data Retention
+
+Run these commands from the project root. Preview eligible records without changing data:
+
+```powershell
+C:\xampp\php\php.exe module2_parcel\retention_cleanup.php
+```
+
+After reviewing the preview, anonymise one batch:
+
+```powershell
+C:\xampp\php\php.exe module2_parcel\retention_cleanup.php --apply
+```
+
+The command is blocked over HTTP. An apply run processes up to 100 currently delivered parcels whose latest `Delivered` history entry is at least 12 months old. It replaces recipient names and addresses with `[Anonymised]`, clears phone numbers and removes free-text history notes. Tracking IDs, status history, timestamps and responsible-user IDs remain.
+
+An administrator must arrange regular execution, for example with Windows Task Scheduler. No recurring schedule is included. Coordinate proof-photo deletion and backup retention separately with Module 3 and the database administrator. No existing project data was anonymised while developing this update.
+
+---
+
+## 🧪 9. Verification and Demonstration
+
+Checks completed for the security update:
+
+- PHP syntax checks on the changed PHP files.
+- Password validation boundaries: 6 and 128 accepted when other rules pass; 5 and 129 rejected; letter, number/symbol and username restrictions preserved.
+- Weight boundaries, including rejecting `0.001` instead of storing `0.00`.
+- Injected database exceptions in isolated page fixtures: generic HTTP 500 responses without SQL details in the HTML.
+- Retention dry-run and anonymisation in an isolated SQLite fixture with a MySQL SQL-dialect adapter: expired deliveries selected; recent deliveries, failed parcels, missing delivery history and recent re-deliveries preserved.
+
+These focused checks are not a complete application security test. Retention still needs verification against MySQL/MariaDB because the local MySQL connection was unavailable during the checks. Before assessment, run and document end-to-end tests for SQL injection, stored/reflected XSS, parcel-ID tampering, incorrect roles, CSRF, input boundaries and tracking rate limits. Record the input, expected result, actual result and module owner's name for each case.
+
+For closer alignment with the lecture slides, remaining improvements include parcel-registration rate limiting, successful parcel-view audit logs, alerting and recipient-field encryption. Verify HTTPS and production server settings before internet deployment. Mobile-specific lecture examples do not apply to this PHP web module.
 
 ---
 
