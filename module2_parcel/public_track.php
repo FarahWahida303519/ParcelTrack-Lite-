@@ -1,5 +1,6 @@
 <?php
 /**
+ * SECURITY: Public lookups use validated tracking IDs, per-IP limits and prepared SQL; recipient data is not selected.
  * Module 2: Secure Public Parcel Tracking 
  *
  */
@@ -69,14 +70,15 @@ if (isset($_GET['tracking_number'])) {
     } catch (InvalidArgumentException $e) {
         http_response_code(400);
         $error = $e->getMessage();
-    } catch (RuntimeException $e) {
-        // Handles HTTP 429 rate-limit and HTTP 404 generic 'not found' safely
-        $error = $e->getMessage();
+    // SECURITY: Catch PDOException before RuntimeException (its parent) so SQL details stay in server logs.
     } catch (PDOException $e) {
         // Exception Handler : Log SQL errors privately, show generic error
         error_log('[ParcelTrack Public Track DB Error] ' . $e->getMessage());
         http_response_code(500);
         $error = 'Unable to retrieve tracking information right now. Please try again later.';
+    } catch (RuntimeException $e) {
+        // Handles HTTP 429 rate-limit and HTTP 404 generic 'not found' safely
+        $error = $e->getMessage();
     } catch (Throwable $e) {
         // Exception Handler : Catch-all fail closed
         error_log('[ParcelTrack Public Track Unexpected Error] ' . $e->getMessage());

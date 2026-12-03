@@ -9,7 +9,7 @@
  * - A04:2025 Cryptography: Argon2id password hashing; never echoes plaintext password back (Policy P4).
  * - A05:2025 Injection & XSS: PDO prepared statements + e() output encoding + external JS (CSP compliant).
  * - Policy P1: Supports disabling/re-enabling rider accounts when a rider leaves.
- * - Policy P2: Enforces minimum 10-character password with complexity check.
+ * - Configured password rule: Enforces minimum 6-character password with complexity check.
  * - Policy P5: Logs rider creation and status changes without passwords.
  * - A10:2025 / Criterion 2c: Transaction rollback + safe exception handling.
  */
@@ -46,7 +46,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $username = validateUsername($usernameInput);
             $phone    = validatePhone($phoneInput);
 
-            // Exception Handler 3: Policy P2 minimum 10-character password check
+            // Exception Handler 3: Configured minimum 6-character password check
             validatePasswordPolicy($password, $username);
             if ($password !== $confirm) {
                 throw new InvalidArgumentException('Passwords do not match. Please re-type carefully.');
@@ -161,7 +161,7 @@ include __DIR__ . '/../header.php';
 <div class="card" style="max-width: 700px; margin: 1rem auto;">
     <h2 class="card-title">Create New Rider Account (Admin Portal)</h2>
     <p style="color: var(--text-muted); font-size: 0.9rem; margin-bottom: 1.5rem;">
-        Admins must assign a <strong>unique password</strong> for every new rider (Policy P2: minimum 10 characters with letters and numbers/symbols).
+        Admins must assign a <strong>unique password</strong> for every new rider (configured minimum 6 characters with letters and numbers/symbols).
     </p>
 
     <?php if ($error !== ''): ?>
@@ -203,17 +203,17 @@ include __DIR__ . '/../header.php';
             </h4>
 
             <div class="form-group">
-                <label for="rider_password">Input Password (Min. 10 characters)</label>
+                <label for="rider_password">Input Password (Min. 6 characters)</label>
                 <input type="password" id="rider_password" name="password" class="form-control"
-                       placeholder="At least 10 chars with letters & numbers/symbols"
-                       minlength="10" maxlength="128" required>
+                       placeholder="At least 6 chars with letters & numbers/symbols"
+                       minlength="6" maxlength="128" required>
                 <small style="color: var(--text-muted); font-size: 0.8rem;">Do not reuse default passwords. Enter a unique password for each rider.</small>
             </div>
 
             <div class="form-group">
                 <label for="confirm_password">Confirm Password</label>
                 <input type="password" id="confirm_password" name="confirm_password" class="form-control"
-                       placeholder="Re-type password to confirm" minlength="10" maxlength="128" required>
+                       placeholder="Re-type password to confirm" minlength="6" maxlength="128" required>
             </div>
 
             <div style="margin-top: 0.5rem;">

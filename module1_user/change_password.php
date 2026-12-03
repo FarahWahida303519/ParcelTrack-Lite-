@@ -7,7 +7,7 @@
  * - A01:2025 Access Control & CSRF: Server-side requireLogin() + CSRF verification; updates only own user_id.
  * - A04:2025 Cryptography: Verifies old hash with password_verify() and stores new Argon2id hash.
  * - A07:2025 Session Hygiene: Regenerates session ID after password change.
- * - Policy P2: Enforces minimum 10-character password with complexity & rejects reusing current password.
+ * - Configured password rule: Enforces minimum 6-character password with complexity & rejects reusing current password.
  * - Policy P5: Logs password change events without passwords.
  * - A10:2025 / Criterion 2c: Transaction rollback + safe exception handling.
  */
@@ -122,16 +122,16 @@ include __DIR__ . '/../header.php';
             </div>
 
             <div class="form-group">
-                <label for="new_password">New Password (Policy P2: Min. 10 characters)</label>
+                <label for="new_password">New Password (Min. 6 characters)</label>
                 <input type="password" id="new_password" name="new_password" class="form-control"
-                       placeholder="At least 10 chars with letters & numbers/symbols"
-                       minlength="10" maxlength="128" required>
+                       placeholder="At least 6 chars with letters & numbers/symbols"
+                       minlength="6" maxlength="128" required>
             </div>
 
             <div class="form-group">
                 <label for="confirm_password">Confirm New Password</label>
                 <input type="password" id="confirm_password" name="confirm_password" class="form-control"
-                       minlength="10" maxlength="128" required>
+                       minlength="6" maxlength="128" required>
             </div>
 
             <button type="submit" class="btn btn-primary" style="width: 100%;">Update Password</button>

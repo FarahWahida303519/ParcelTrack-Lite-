@@ -1,6 +1,6 @@
 <?php
 /**
- * 
+ * Module 2 security helpers: input validation, unpredictable tracking IDs and lookup rate limits.
  */
 
 /**
@@ -24,7 +24,7 @@ function ensureTrackingRateLimitTable(PDO $pdo): void
  *
  * - Replaces predictable rand(100000, 999999) or sequential IDs (TRK10001, TRK10002).
  * - Uses PHP's CSPRNG random_bytes(6) -> 12 uppercase hex chars (48 bits = 281 trillion possibilities).
- * - Attackers cannot guess or enumerate other customers' parcels.
+ * - Randomness makes guessing harder; rate limits provide an additional defence against enumeration.
  * - Verifies uniqueness in the database using a PDO prepared statement before returning.
  */
 function generateSecureTrackingNumber(PDO $pdo): string
@@ -119,8 +119,9 @@ function validateParcelWeight(string $weightRaw): string
     }
 
     $weight = (float)$weightRaw;
-    if (!is_finite($weight) || $weight <= 0 || $weight > 500.0) {
-        throw new InvalidArgumentException('Parcel weight must be greater than 0 kg and at most 500.00 kg.');
+    // SECURITY: Validate before rounding so a positive value such as 0.001 cannot be stored as 0.00.
+    if (!is_finite($weight) || $weight < 0.01 || $weight > 500.0) {
+        throw new InvalidArgumentException('Parcel weight must be between 0.01 and 500.00 kg.');
     }
 
     return number_format($weight, 2, '.', '');

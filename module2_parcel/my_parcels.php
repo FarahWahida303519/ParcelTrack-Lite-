@@ -1,5 +1,6 @@
 <?php
 /**
+ * SECURITY: Every search is scoped to the authenticated seller; sort columns are allow-listed and output is HTML-encoded.
  * Module 2: Seller Parcel Inventory & Search
  */
 

@@ -1,5 +1,6 @@
 <?php
 /**
+ * SECURITY: Requires an active Seller, validates the parcel ID and checks ownership before rendering escaped data.
  * Module 2: Secure Single-Parcel View with Anti-IDOR Enforcement (Owner: Farah Wahida - Member 2)
  *
  */
@@ -67,14 +68,15 @@ try {
     );
     $histStmt->execute([':parcel_id' => $parcelId]);
     $historyRecords = $histStmt->fetchAll();
-} catch (InvalidArgumentException | RuntimeException $e) {
-    // Exception Handler: Safe 400/404 validation & access control messages
-    $error = $e->getMessage();
+// SECURITY: Catch PDOException before RuntimeException (its parent) so SQL details stay in server logs.
 } catch (PDOException $e) {
     // Exception Handler : Log DB errors privately, show generic message
     error_log('[ParcelTrack View Parcel DB Error] ' . $e->getMessage());
     http_response_code(500);
     $error = 'Unable to load parcel details right now. Please try again later.';
+} catch (InvalidArgumentException | RuntimeException $e) {
+    // Exception Handler: Safe 400/404 validation & access control messages
+    $error = $e->getMessage();
 } catch (Throwable $e) {
     // Exception Handler : Fail closed
     error_log('[ParcelTrack View Parcel Unexpected Error] ' . $e->getMessage());

@@ -310,17 +310,18 @@ function validatePhone(string $phone): string
 }
 
 /**
- * [MODULE 1] Policy P2 — Passwords must be at least 10 characters and non-trivial.
+ * [MODULE 1] Configured password rule: 6-128 characters and non-trivial.
+ * SECURITY: User-requested override; assignment Policy P2 requires a minimum of 10 characters.
  */
 function validatePasswordPolicy(string $password, string $username = ''): void
 {
-    if (strlen($password) < 10 || strlen($password) > 128) {
-        throw new InvalidArgumentException('Security Policy P2: Password must be between 10 and 128 characters long.');
+    if (strlen($password) < 6 || strlen($password) > 128) {
+        throw new InvalidArgumentException('Password requirements: Password must be between 6 and 128 characters long.');
     }
     if (!preg_match('/[A-Za-z]/', $password) || !preg_match('/[0-9\W_]/', $password)) {
-        throw new InvalidArgumentException('Security Policy P2: Password must include letters and at least one number or special character.');
+        throw new InvalidArgumentException('Password requirements: Password must include letters and at least one number or special character.');
     }
     if ($username !== '' && stripos($password, $username) !== false) {
-        throw new InvalidArgumentException('Security Policy P2: Password must not contain your username.');
+        throw new InvalidArgumentException('Password requirements: Password must not contain your username.');
     }
 }

@@ -1,5 +1,6 @@
 <?php
 /**
+ * SECURITY: Enforces Seller role, session-owned seller ID, CSRF, validated input, prepared SQL and atomic parcel/history writes.
  * Module 2: Secure Parcel Registration 
  */
 
@@ -87,12 +88,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         // Clear sticky form values after successful registration
         $nameInput = $phoneInput = $addressInput = $weightInput = '';
-    } catch (InvalidArgumentException | RuntimeException $e) {
-        // Exception Handler 3: Safe validation / CSRF exceptions -> show clean message, roll back if needed
-        if ($pdo->inTransaction()) {
-            $pdo->rollBack();
-        }
-        $error = $e->getMessage();
+    // SECURITY: Catch PDOException before RuntimeException (its parent) so SQL details stay in server logs.
     } catch (PDOException $e) {
         // Exception Handler 4 (A10:2025): Database failure -> roll back, log privately, show generic error
         if ($pdo->inTransaction()) {
@@ -101,6 +97,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         error_log('[ParcelTrack Register Parcel DB Error] ' . $e->getMessage());
         http_response_code(500);
         $error = 'Unable to register parcel right now due to a system error. Please try again.';
+    } catch (InvalidArgumentException | RuntimeException $e) {
+        // Exception Handler 3: Safe validation / CSRF exceptions -> show clean message, roll back if needed
+        if ($pdo->inTransaction()) {
+            $pdo->rollBack();
+        }
+        $error = $e->getMessage();
     } catch (Throwable $e) {
         // Exception Handler: Catch-all fail closed
         if ($pdo->inTransaction()) {

@@ -145,7 +145,7 @@ ParcelTrack-Lite-/
 ## 📜 5. Security Policies Compliance (KirimCepat Sdn. Bhd.)
 
 * **Policy P1 (Access Control):** Strict least-privilege enforcement. Sellers only see their own parcels; Riders only see parcels assigned to them; Admin features are restricted on the server.
-* **Policy P2 (Password & Authentication):** Passwords must be at least 10 characters. Form validation enforces minimum length during rider creation and registration.
+* **Policy P2 (Password & Authentication):** The assignment requires at least 10 characters. The current application uses a user-requested minimum of 6 characters (maximum 128) during registration, rider creation and password changes. This override does not meet the assignment's 10-character minimum; restore 10 for Policy P2 compliance.
 * **Policy P3 (Personal Data Protection - PDPA 2010):** Consumer names, phone numbers, and delivery addresses are kept strictly confidential. The public tracking page displays **only** status, date, and time.
 * **Policy P4 (Secure Development):** No sensitive credentials written into production code. Test databases use synthetic dummy customer data.
 * **Policy P5 (Logging & Accountability):** Every delivery status transition is timestamped and recorded in `parcel_status_history` with the user ID responsible.
