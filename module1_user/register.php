@@ -7,7 +7,7 @@
  * - A01:2025 Least Privilege: Hardcodes role = 'seller' server-side; enforces CSRF token.
  * - A04:2025 Cryptography: Hashes password with Argon2id (password_hash(..., PASSWORD_ARGON2ID)).
  * - A05:2025 Injection & XSS: PDO prepared statements + e() output encoding + strict username validation.
- * - Configured password rule: Enforces minimum 6-character password with complexity & confirmation match.
+ * - Policy P2: Enforces minimum 10-character password with complexity & confirmation match.
  * - A09:2025 / Policy P5: Logs registration events without passwords.
  * - A10:2025 / Criterion 2c: Transaction rollback + safe exception handling (no raw mysqli/SQL errors shown).
  */
@@ -36,7 +36,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $fullName = validateFullName($fullNameInput);
         $phone    = validatePhone($phoneInput);
 
-        // Exception Handler 3: Configured password checks
+        // Exception Handler 3: Security Policy P2 password checks
         validatePasswordPolicy($password, $username);
         if ($password !== $confirm) {
             throw new InvalidArgumentException('Passwords do not match. Please re-type carefully.');
@@ -133,21 +133,22 @@ include __DIR__ . '/../header.php';
 
             <div class="form-group">
                 <label for="phone">Contact Phone</label>
-                <input type="text" id="phone" name="phone" class="form-control" placeholder="Enter Contact Phone"
-                    minlength="8" maxlength="20" value="<?php echo e($phoneInput); ?>" required>
+                <input type="text" id="phone" name="phone" class="form-control" placeholder="e.g. 017-8899001"
+                    minlength="9" maxlength="20" value="<?php echo e($phoneInput); ?>" required>
+                <small style="color: var(--text-muted); font-size: 0.8rem;">Valid phone format (9–15 digits, e.g. 017-8899001 or +6012-3456789).</small>
             </div>
 
             <div class="form-group">
-                <label for="password">Password (Min. 6 characters)</label>
+                <label for="password">Password (Min. 10 characters)</label>
                 <input type="password" id="password" name="password" class="form-control"
-                    placeholder="At least 6 chars with letters & numbers/symbols" minlength="6" maxlength="128"
+                    placeholder="At least 10 chars with letters & numbers/symbols" minlength="10" maxlength="128"
                     required>
             </div>
 
             <div class="form-group">
                 <label for="confirm_password">Confirm Password</label>
                 <input type="password" id="confirm_password" name="confirm_password" class="form-control"
-                    placeholder="Re-type password" minlength="6" maxlength="128" required>
+                    placeholder="Re-type password" minlength="10" maxlength="128" required>
             </div>
 
             <button type="submit" class="btn btn-primary" style="width: 100%;">Create Seller Account</button>

@@ -71,11 +71,15 @@ function validateRecipientName(string $name): string
  */
 function validateRecipientPhone(string $phone): string
 {
+    if (function_exists('validatePhone')) {
+        return validatePhone($phone);
+    }
+
     $phone = trim($phone);
 
     // Allow optional leading + and digits/spaces/hyphens only
     if (!preg_match('/^\+?[0-9][0-9\-\s]{7,18}$/', $phone)) {
-        throw new InvalidArgumentException('Invalid phone number format. Use 9–15 digits (e.g. 017-0001001 or +6012-3456789).');
+        throw new InvalidArgumentException('Invalid phone number format. Use 9–15 digits (e.g. 017-8899001 or +6012-3456789).');
     }
 
     // Count actual digits (strip spaces, hyphens and +) to ensure a realistic phone length

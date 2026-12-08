@@ -6,7 +6,7 @@
  * Security Controls Applied (Item 2a & 2b):
  * - A05:2025 Injection: PDO prepared statements (parameterised queries) prevent SQL injection.
  * - A04:2025 Cryptographic Failures: password_verify() checks Argon2id/bcrypt password hashes.
- * - A06/A07:2025 Brute-Force Protection: Rate limits to 5 failed attempts per 15 mins (HTTP 429).
+ * - A06/A07:2025 Brute-Force Protection: Rate limits to 5 failed attempts per 5 mins (HTTP 429).
  * - A07:2025 Session Fixation Prevention: session_regenerate_id(true) on successful login.
  * - A07:2025 Anti-Enumeration: Single generic error message for invalid user or password.
  * - A01:2025 CSRF & Access Control: CSRF token verified; disabled accounts (Policy P1) rejected.
@@ -57,7 +57,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if (isLoginRateLimited($pdo, $usernameInput, $ip)) {
             logAuditEvent($pdo, 'login.locked_out', null, $usernameInput, 'Login blocked due to repeated failed attempts');
             http_response_code(429);
-            throw new RuntimeException('Too many failed login attempts. Please wait 15 minutes before trying again.');
+            throw new RuntimeException('Too many failed login attempts. Please wait ' . MODULE1_LOGIN_LOCKOUT_MINUTES . ' minutes before trying again.');
         }
 
         // Control 1: Parameterised query using PDO prepared statement (A05:2025)
