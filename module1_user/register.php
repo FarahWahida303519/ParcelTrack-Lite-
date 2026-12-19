@@ -1,16 +1,5 @@
 <?php
-/**
- * module1_user/register.php
- * Module 1: Secure Seller Self-Registration
- *
- * Security Controls Applied (Item 2a, 2b & 2c):
- * - A01:2025 Least Privilege: Hardcodes role = 'seller' server-side; enforces CSRF token.
- * - A04:2025 Cryptography: Hashes password with Argon2id (password_hash(..., PASSWORD_ARGON2ID)).
- * - A05:2025 Injection & XSS: PDO prepared statements + e() output encoding + strict username validation.
- * - Policy P2: Enforces minimum 10-character password with complexity & confirmation match.
- * - A09:2025 / Policy P5: Logs registration events without passwords.
- * - A10:2025 / Criterion 2c: Transaction rollback + safe exception handling (no raw mysqli/SQL errors shown).
- */
+// Seller account registration
 
 require_once __DIR__ . '/../db.php';
 $pdo = $GLOBALS['pdo'];
@@ -28,15 +17,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $confirm       = (string)($_POST['confirm_password'] ?? '');
 
     try {
-        // Exception Handler 1: CSRF verification
+        // Verify CSRF token
         verify_csrf($_POST['csrf_token'] ?? null);
 
-        // Exception Handler 2: Strict server-side input & length validation (blocks SQLi/XSS/overlong inputs)
+        // Validate user input
         $username = validateUsername($usernameInput);
         $fullName = validateFullName($fullNameInput);
         $phone    = validatePhone($phoneInput);
 
-        // Exception Handler 3: Security Policy P2 password checks
+        // Validate password requirements
         validatePasswordPolicy($password, $username);
         if ($password !== $confirm) {
             throw new InvalidArgumentException('Passwords do not match. Please re-type carefully.');
@@ -49,13 +38,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             throw new InvalidArgumentException('Username is already taken. Please choose another.');
         }
 
-        // Control 2: Argon2id salted password hashing (never store plaintext)
+        // Hash password using Argon2id
         $passwordHash = password_hash($password, PASSWORD_ARGON2ID);
 
-        // A10:2025 Transaction ensures atomic user insert + audit log
+        // Begin database transaction
         $pdo->beginTransaction();
 
-        // Role is strictly fixed to 'seller' on the server (never read from $_POST)
+        // Assign seller role by default
         $insertStmt = $pdo->prepare(
             "INSERT INTO users (username, password, full_name, role, phone, status)
              VALUES (:username, :password, :full_name, 'seller', :phone, 'active')"
@@ -70,7 +59,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $newUserId = (int)$pdo->lastInsertId();
         $pdo->commit();
 
-        // Policy P5: Log registration without password
+        // Log seller registration
         logAuditEvent($pdo, 'seller.registered', $newUserId, $username, 'New seller account self-registered');
 
         header('Location: login.php?registered=1');
@@ -84,7 +73,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if ($pdo->inTransaction()) {
             $pdo->rollBack();
         }
-        // Exception Handler 4: Handle unique constraint race condition or DB errors safely
+        // Handle database errors
         error_log('[ParcelTrack Register DB Error] ' . $e->getMessage());
         if ($e->getCode() === '23000') {
             $error = 'Username is already taken. Please choose another.';

@@ -1,19 +1,10 @@
 <?php
-/**
- * module1_user/audit_logs.php
- * Module 1: Admin Security & Authentication Audit Log Viewer (Policy P5 & A09:2025)
- *
- * Security Controls Applied:
- * - A01:2025 Broken Access Control: Admin-only access via requireRole().
- * - A05:2025 Injection & XSS: Allow-listed event filter, parameterised query, e() output encoding.
- * - Policy P5: Displays logins, failed logins, lockouts, access denials, and rider/password changes WITHOUT passwords.
- * - A10:2025 / Criterion 2c: Catches query/filter errors safely without leaking SQL details.
- */
+// Admin security audit log viewer
 
 require_once __DIR__ . '/../db.php';
 $pdo = $GLOBALS['pdo'];
 
-// Server-side Admin role check (HTTP 403 for Seller/Rider)
+// Restrict access to admin users only
 requireRole($pdo, 'login.php', 'admin');
 
 $allowedEvents = [
@@ -80,7 +71,7 @@ include __DIR__ . '/../header.php';
         <div>
             <h2 class="card-title" style="margin-bottom: 0.2rem; border: none;">Security & Authentication Audit Logs</h2>
             <p style="color: var(--text-muted); font-size: 0.9rem;">
-                Policy P5 & A09:2025 — Tracks logins, failed attempts, lockouts, and access denials without logging passwords.
+                Monitor login activities, failed attempts, account lockouts and access denials
             </p>
         </div>
     </div>

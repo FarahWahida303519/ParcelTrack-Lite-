@@ -1,23 +1,10 @@
 <?php
-/**
- * module1_user/admin_create_rider.php
- * Module 1: Admin Rider Account Creation & Status Management
- *
- * Security Controls Applied (Item 2a, 2b & 2c):
- * - A01:2025 Broken Access Control: Server-side requireRole($pdo, 'login.php', 'admin') returns 403 for non-admins.
- * - A01:2025 CSRF Protection: All state-changing POST actions verify CSRF token.
- * - A04:2025 Cryptography: Argon2id password hashing; never echoes plaintext password back (Policy P4).
- * - A05:2025 Injection & XSS: PDO prepared statements + e() output encoding + external JS (CSP compliant).
- * - Policy P1: Supports disabling/re-enabling rider accounts when a rider leaves.
- * - Policy P2: Enforces minimum 10-character password with complexity check.
- * - Policy P5: Logs rider creation and status changes without passwords.
- * - A10:2025 / Criterion 2c: Transaction rollback + safe exception handling.
- */
+// Admin rider account management
 
 require_once __DIR__ . '/../db.php';
 $pdo = $GLOBALS['pdo'];
 
-// Control 5: Server-side Admin role enforcement (403 Forbidden + audit log for non-admins)
+// Restrict access to admin users only
 requireRole($pdo, 'login.php', 'admin');
 
 $error = '';
@@ -31,7 +18,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $adminId = (int)$_SESSION['user_id'];
 
     try {
-        // Exception Handler 1: Verify CSRF token on every POST
+        // Verify CSRF token
         verify_csrf($_POST['csrf_token'] ?? null);
 
         if ($action === 'create_rider') {
@@ -41,12 +28,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $password      = (string)($_POST['password'] ?? '');
             $confirm       = (string)($_POST['confirm_password'] ?? '');
 
-            // Exception Handler 2: Strict server-side input validation
+            // Validate user input
             $fullName = validateFullName($fullNameInput);
             $username = validateUsername($usernameInput);
             $phone    = validatePhone($phoneInput);
 
-            // Exception Handler 3: Policy P2 minimum 10-character password check
+            // Validate password requirements
             validatePasswordPolicy($password, $username);
             if ($password !== $confirm) {
                 throw new InvalidArgumentException('Passwords do not match. Please re-type carefully.');
@@ -74,13 +61,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             ]);
             $pdo->commit();
 
-            // Policy P5: Log rider creation without storing or printing the password
+            // Log rider account creation
             logAuditEvent($pdo, 'rider.created', $adminId, $username, 'Admin created new active rider account');
 
             $success = 'Rider account for "' . $fullName . '" (@' . $username . ') created successfully. Share the initial password with the rider securely.';
             $fullNameInput = $usernameInput = $phoneInput = '';
         } elseif ($action === 'toggle_status') {
-            // Policy P1: Disable rider account on the day a rider leaves (or re-enable)
+            // Update rider account status
             $riderId   = filter_var($_POST['rider_id'] ?? null, FILTER_VALIDATE_INT);
             $newStatus = (string)($_POST['new_status'] ?? '');
 
@@ -138,7 +125,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 
-// Fetch riders using prepared statement (exclude password hash column!)
+// Fetch registered riders
 $riders = [];
 try {
     $ridersStmt = $pdo->query(
@@ -228,7 +215,7 @@ include __DIR__ . '/../header.php';
     </form>
 </div>
 
-<!-- List of Existing Riders with Disable / Activate Control (Policy P1) -->
+
 <div class="card">
     <h3 class="card-title">Registered Delivery Riders</h3>
     <div class="table-responsive">
@@ -282,7 +269,7 @@ include __DIR__ . '/../header.php';
     </div>
 </div>
 
-<!-- External JS keeps Content-Security-Policy strict (script-src 'self') -->
+
 <script src="rider_form.js"></script>
 
 <?php include __DIR__ . '/../footer.php'; ?>

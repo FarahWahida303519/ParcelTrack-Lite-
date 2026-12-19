@@ -1,21 +1,10 @@
 <?php
-/**
- * module1_user/change_password.php
- * Module 1: Authenticated Password Update
- *
- * Security Controls Applied (Item 2a, 2b & 2c):
- * - A01:2025 Access Control & CSRF: Server-side requireLogin() + CSRF verification; updates only own user_id.
- * - A04:2025 Cryptography: Verifies old hash with password_verify() and stores new Argon2id hash.
- * - A07:2025 Session Hygiene: Regenerates session ID after password change.
- * - Policy P2: Enforces minimum 10-character password with complexity & rejects reusing current password.
- * - Policy P5: Logs password change events without passwords.
- * - A10:2025 / Criterion 2c: Transaction rollback + safe exception handling.
- */
+// User password management
 
 require_once __DIR__ . '/../db.php';
 $pdo = $GLOBALS['pdo'];
 
-// Server-side authentication & active status check
+// Check user authentication
 requireLogin($pdo, 'login.php');
 
 $userId = (int)$_SESSION['user_id'];
@@ -29,10 +18,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $confirmPassword = (string)($_POST['confirm_password'] ?? '');
 
     try {
-        // Exception Handler 1: CSRF check
+        // Verify CSRF token
         verify_csrf($_POST['csrf_token'] ?? null);
 
-        // Exception Handler 2: Presence & Policy P2 validation
+        // Validate password input
         if ($currentPassword === '' || $newPassword === '' || $confirmPassword === '') {
             throw new InvalidArgumentException('All password fields are required.');
         }
@@ -43,12 +32,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             throw new InvalidArgumentException('New passwords do not match.');
         }
 
-        // Control 1: Fetch user hash via parameterised query
+        // Retrieve current password hash
         $stmt = $pdo->prepare('SELECT password FROM users WHERE id = :id LIMIT 1');
         $stmt->execute([':id' => $userId]);
         $user = $stmt->fetch();
 
-        // Exception Handler 3: Verify current password using constant-time password_verify()
+        // Verify current password
         if (!$user || !password_verify($currentPassword, (string)$user['password'])) {
             logAuditEvent($pdo, 'password.change_failed', $userId, $username, 'Incorrect current password entered');
             throw new RuntimeException('Incorrect current password.');
@@ -68,11 +57,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         ]);
         $pdo->commit();
 
-        // Regenerate session ID after credential rotation
+        // Regenerate session ID after password change
         session_regenerate_id(true);
         $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
 
-        // Policy P5: Log password update without passwords
+        // Log password change
         logAuditEvent($pdo, 'password.changed', $userId, $username, 'User updated account password');
 
         $success = 'Password updated successfully!';

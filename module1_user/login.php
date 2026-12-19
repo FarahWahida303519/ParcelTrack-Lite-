@@ -1,18 +1,5 @@
 <?php
-/**
- * module1_user/login.php
- * Module 1: Secure User Authentication
- *
- * Security Controls Applied (Item 2a & 2b):
- * - A05:2025 Injection: PDO prepared statements (parameterised queries) prevent SQL injection.
- * - A04:2025 Cryptographic Failures: password_verify() checks Argon2id/bcrypt password hashes.
- * - A06/A07:2025 Brute-Force Protection: Rate limits to 5 failed attempts per 5 mins (HTTP 429).
- * - A07:2025 Session Fixation Prevention: session_regenerate_id(true) on successful login.
- * - A07:2025 Anti-Enumeration: Single generic error message for invalid user or password.
- * - A01:2025 CSRF & Access Control: CSRF token verified; disabled accounts (Policy P1) rejected.
- * - A09:2025 / Policy P5: Successful and failed logins logged without passwords.
- * - A10:2025 / Criterion 2c: Exceptions caught safely; generic messages shown, details logged privately.
- */
+// User authentication
 
 require_once __DIR__ . '/../db.php';
 $pdo = $GLOBALS['pdo'];
@@ -20,7 +7,7 @@ $pdo = $GLOBALS['pdo'];
 $error = '';
 $usernameInput = '';
 
-// Map safe redirect notice codes (strict allow-list; never echo raw GET text)
+// Map redirect error messages
 if (isset($_GET['error'])) {
     $errorMap = [
         'auth_required'    => 'Please log in to continue.',
@@ -42,10 +29,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $password = (string)($_POST['password'] ?? '');
 
     try {
-        // Exception Handler 1: Verify CSRF token (A01:2025)
+        	// Verify CSRF token
         verify_csrf($_POST['csrf_token'] ?? null);
 
-        // Exception Handler 2: Input presence & length bounds check (prevents overlong payloads)
+        // Validate login input
         if ($usernameInput === '' || $password === '') {
             throw new InvalidArgumentException('Please enter both username and password.');
         }
@@ -53,14 +40,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             throw new InvalidArgumentException('Invalid username or password.');
         }
 
-        // Exception Handler 3: Brute-force rate limit / lockout check (A06/A07:2025)
+        // Check login rate limit
         if (isLoginRateLimited($pdo, $usernameInput, $ip)) {
             logAuditEvent($pdo, 'login.locked_out', null, $usernameInput, 'Login blocked due to repeated failed attempts');
             http_response_code(429);
             throw new RuntimeException('Too many failed login attempts. Please wait ' . MODULE1_LOGIN_LOCKOUT_MINUTES . ' minutes before trying again.');
         }
 
-        // Control 1: Parameterised query using PDO prepared statement (A05:2025)
+        // Retrieve user account
         $stmt = $pdo->prepare(
             'SELECT id, username, password, full_name, role, status
              FROM users
@@ -70,34 +57,34 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $stmt->execute([':username' => $usernameInput]);
         $user = $stmt->fetch();
 
-        // Control 2: Constant-time password hash verification (A04:2025)
+        // Verify user password
         if (!$user || !password_verify($password, (string)$user['password'])) {
             recordFailedLogin($pdo, $usernameInput, $ip);
-            // Control 6 & Policy P5: Log failed login WITHOUT password
+            // Log failed login attempt
             logAuditEvent($pdo, 'login.failed', null, $usernameInput, 'Invalid login attempt');
             http_response_code(401);
-            // Generic error prevents username enumeration (Slide 79)
+            // Prevent username enumeration
             throw new RuntimeException('Invalid username or password.');
         }
 
-        // Control 5 & Policy P1: Reject disabled accounts (e.g., former riders)
+        	// Reject disabled accounts
         if ($user['status'] !== 'active') {
             logAuditEvent($pdo, 'login.disabled_denied', (int)$user['id'], $user['username'], 'Disabled account login blocked');
             http_response_code(403);
             throw new RuntimeException('Your account is disabled. Please contact an administrator.');
         }
 
-        // Upgrade legacy/cost hashes transparently if needed
+        // Update password hash if needed
         if (password_needs_rehash((string)$user['password'], PASSWORD_ARGON2ID)) {
             $newHash = password_hash($password, PASSWORD_ARGON2ID);
             $rehashStmt = $pdo->prepare('UPDATE users SET password = :hash WHERE id = :id');
             $rehashStmt->execute([':hash' => $newHash, ':id' => (int)$user['id']]);
         }
 
-        // Clear rate-limit history after valid authentication
+        // Clear failed login attempts
         clearFailedLogins($pdo, $usernameInput, $ip);
 
-        // Control 4: Regenerate session ID to prevent Session Fixation (A07:2025)
+        // Regenerate session ID
         session_regenerate_id(true);
         $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
         $_SESSION['user_id']    = (int)$user['id'];
@@ -105,10 +92,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $_SESSION['full_name']  = $user['full_name'];
         $_SESSION['role']       = $user['role'];
 
-        // Control 6 & Policy P5: Log successful authentication without sensitive secrets
+        // Log successful login
         logAuditEvent($pdo, 'login.success', (int)$user['id'], $user['username'], 'User logged in with role: ' . $user['role']);
 
-        // Role-based server redirect
+        // Redirect user based on role
         if ($user['role'] === 'seller') {
             header('Location: ../module2_parcel/my_parcels.php');
         } elseif ($user['role'] === 'rider') {
@@ -120,15 +107,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
         exit;
     } catch (InvalidArgumentException | RuntimeException $e) {
-        // Safe controlled validation/auth exceptions
+        // Handle login errors
         $error = $e->getMessage();
     } catch (PDOException $e) {
-        // Exception Handler 4: Database failure — log privately, show generic message (A10:2025)
+        // Handle database errors
         error_log('[ParcelTrack Login DB Error] ' . $e->getMessage());
         http_response_code(500);
         $error = 'Unable to process login right now. Please try again later.';
     } catch (Throwable $e) {
-        // Exception Handler 5: Catch-all safety net (A10:2025)
+        // Handle unexpected errors
         error_log('[ParcelTrack Login Unexpected Error] ' . $e->getMessage());
         http_response_code(500);
         $error = 'An unexpected error occurred. Please try again.';
@@ -143,7 +130,7 @@ include __DIR__ . '/../header.php';
         <h2 class="card-title" style="text-align: center;">User Login</h2>
 
         <?php if ($error !== ''): ?>
-            <!-- Escaped with e() to prevent XSS (A05:2025) -->
+            <!-- Display error message -->
             <div class="alert alert-danger"><?php echo e($error); ?></div>
         <?php endif; ?>
 
@@ -156,7 +143,7 @@ include __DIR__ . '/../header.php';
         <?php endif; ?>
 
         <form action="login.php" method="POST" autocomplete="off">
-            <!-- CSRF token protects login against cross-site login forging (A01:2025) -->
+            <!-- CSRF protection -->
             <input type="hidden" name="csrf_token" value="<?php echo e(csrf_token()); ?>">
 
             <div class="form-group">

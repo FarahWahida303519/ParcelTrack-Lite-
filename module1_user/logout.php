@@ -1,14 +1,5 @@
 <?php
-/**
- * module1_user/logout.php
- * Module 1: Secure Session Termination
- *
- * Security Controls Applied:
- * - A01:2025 CSRF Protection: Enforces POST + CSRF token so attackers cannot force logout via <img>/GET links.
- * - A07:2025 Session Lifecycle: Clears session array, expires session cookie, and destroys server session.
- * - A09:2025 / Policy P5: Logs logout event safely.
- * - A10:2025 Fail Closed: Handles unexpected errors safely without leaving stale session data.
- */
+// Secure user logout
 
 require_once __DIR__ . '/../db.php';
 $pdo = $GLOBALS['pdo'];
