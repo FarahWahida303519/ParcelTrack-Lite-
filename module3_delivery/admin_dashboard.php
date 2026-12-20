@@ -1,35 +1,14 @@
 <?php
-/**
- * module3_delivery/admin_dashboard.php
- * Module 3: Secure Admin Delivery Dashboard (Owner: Member 3)
- *
- * RUBRIC & LECTURE SLIDE ALIGNMENT:
- * - Item 1a & 1b (Functionality & Data Handling):
- *     Displays accurate real-time summary counts by status (Registered, Assigned,
- *     Out for Delivery, Delivered, Failed) and parcel inventory with optional filter.
- * - Item 2a Control 2 (A01:2025 Broken Access Control, Slides 10-13):
- *     Server-side requireRole($pdo, ..., 'admin') blocks guests (redirect) and Seller/Rider (HTTP 403).
- * - Item 2a Control 3 (A02/A08:2025 Private Storage, Slides 14 & 47):
- *     Proof-of-delivery photos are NOT linked directly to /uploads/; they go through
- *     authorised view_proof.php?parcel_id=... which enforces Admin/Assigned-Rider checks.
- * - Item 2a Control 5 (A05:2025 SQL Injection, Slides 30-33):
- *     Validates ?status= against strict allow-list + uses PDO prepared statements.
- * - Item 2a Control 6 (A05:2025 Stored & Reflected XSS, Slides 34-37):
- *     Every echoed DB field and status filter text is HTML-encoded with e().
- * - Item 2c & A10:2025 (Fail Closed, Slides 55-58):
- *     Invalid filter values and DB query errors handled safely without leaking SQL details.
- */
 
+// Database connection and helper functions
 require_once __DIR__ . '/../db.php';
 require_once __DIR__ . '/module3_helpers.php';
 $pdo = $GLOBALS['pdo'];
 
-// ============================================================================
-// CONTROL 2 (A01:2025 & Policy P1): Server-Side Admin Role Check
-// Directly satisfies Item 3a ("opening the dashboard URL without Admin login").
-// ============================================================================
+// Allow admin access only
 requireRole($pdo, '../module1_user/login.php', 'admin');
 
+// Initialize parcel status counts
 $counts = [
     'Registered'       => 0,
     'Assigned'         => 0,
@@ -39,16 +18,17 @@ $counts = [
     'Total'            => 0,
 ];
 
+// Initialize filter and variables
 $rawFilter    = trim((string)($_GET['status'] ?? ''));
 $filterStatus = '';
 $error        = '';
 $parcels      = [];
 
 try {
-    // Exception Handler 1 (Control 5 & A05:2025): Validate status filter against strict allow-list
+    // Exception Handler 1 : Validate status filter
     $filterStatus = validateDashboardStatusFilter($rawFilter);
 
-    // Fetch accurate status counts (Item 1b)
+    // Count parcels by status 
     $countStmt = $pdo->query('SELECT current_status, COUNT(*) AS cnt FROM parcels GROUP BY current_status');
     foreach ($countStmt->fetchAll() as $row) {
         $st = (string)$row['current_status'];
@@ -59,7 +39,7 @@ try {
         $counts['Total'] += $cnt;
     }
 
-    // Control 5 (A05:2025): Parameterised query for filtered parcel inventory
+    // Filter parcels using prepared statement
     if ($filterStatus !== '') {
         $parcelsStmt = $pdo->prepare(
             'SELECT p.id, p.tracking_number, p.recipient_name, p.recipient_phone,
@@ -73,6 +53,7 @@ try {
         );
         $parcelsStmt->execute([':status' => $filterStatus]);
     } else {
+        // Retrieve all parcels
         $parcelsStmt = $pdo->query(
             'SELECT p.id, p.tracking_number, p.recipient_name, p.recipient_phone,
                     p.recipient_address, p.parcel_weight, p.current_status, p.proof_photo,
@@ -84,43 +65,49 @@ try {
         );
     }
 
+    // Store parcel records
     $parcels = $parcelsStmt->fetchAll();
 } catch (InvalidArgumentException $e) {
-    // Exception Handler 2: Invalid/SQLi status filter caught safely
+    // Exception Handler 2: Handle invalid status filter
     http_response_code(400);
     $error = $e->getMessage();
 } catch (PDOException $e) {
-    // Exception Handler 3 (A10:2025): Log SQL errors privately, show generic message
+    // Exception Handler 3 : Handle database errors
     error_log('[ParcelTrack Admin Dashboard DB Error] ' . $e->getMessage());
     http_response_code(500);
     $error = 'Unable to load dashboard data right now. Please try again later.';
 } catch (Throwable $e) {
-    // Exception Handler 4 (A10:2025): Catch-all fail closed
+    // Exception Handler 4 : Handle unexpected errors
     error_log('[ParcelTrack Admin Dashboard Unexpected Error] ' . $e->getMessage());
     http_response_code(500);
     $error = 'An unexpected error occurred while loading the dashboard.';
 }
 
+// Include page header
 include __DIR__ . '/../header.php';
 ?>
 
 <div class="card">
+    <!-- Dashboard header -->
     <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem; margin-bottom: 1rem;">
         <div>
             <h2 class="card-title" style="margin-bottom: 0.2rem; border: none;">Admin Delivery Dashboard</h2>
             <p style="color: var(--text-muted); font-size: 0.9rem;">Overview of all parcels across Northern Malaysia</p>
         </div>
+
+        <!-- Dashboard action buttons -->
         <div style="display: flex; gap: 0.5rem;">
             <a href="admin_assign.php" class="btn btn-primary btn-sm">Dispatch Parcels</a>
             <a href="../module1_user/admin_create_rider.php" class="btn btn-secondary btn-sm">+ Add Rider</a>
         </div>
     </div>
 
+    <!-- Display error message -->
     <?php if ($error !== ''): ?>
         <div class="alert alert-danger"><?php echo e($error); ?></div>
     <?php endif; ?>
 
-    <!-- Summary Stats Grid -->
+    <!-- Parcel status summary -->
     <div class="stats-grid">
         <div class="stat-card">
             <div class="stat-label">Total Parcels</div>
@@ -154,20 +141,23 @@ include __DIR__ . '/../header.php';
         </div>
     </div>
 
-    <!-- Master Parcels Table -->
+    <!-- Parcel inventory and status filter -->
     <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 1.5rem; margin-bottom: 0.8rem;">
         <h3 style="font-size: 1.1rem; color: var(--dark);">
             Parcel Inventory
             <?php if ($filterStatus !== ''): ?>
-                <!-- Escaped with e() to prevent Reflected XSS (A05:2025) -->
+                <!-- Prevent reflected XSS (A05:2025) -->
                 - Filtered by: <em><?php echo e($filterStatus); ?></em>
             <?php endif; ?>
         </h3>
+
+        <!-- Clear selected filter -->
         <?php if ($filterStatus !== ''): ?>
             <a href="admin_dashboard.php" class="btn btn-secondary btn-sm">Clear Filter</a>
         <?php endif; ?>
     </div>
 
+    <!-- Display parcel records -->
     <div class="table-responsive">
         <table class="table">
             <thead>
@@ -187,6 +177,7 @@ include __DIR__ . '/../header.php';
                 <?php if (count($parcels) > 0): ?>
                     <?php foreach ($parcels as $p): ?>
                         <?php
+                            // Set parcel status badge
                             $st = (string)$p['current_status'];
                             $statusClass = 'badge-registered';
                             if ($st === 'Assigned') $statusClass = 'badge-assigned';
@@ -195,13 +186,15 @@ include __DIR__ . '/../header.php';
                             elseif ($st === 'Failed') $statusClass = 'badge-failed';
                         ?>
                         <tr>
-                            <!-- Control 6 (A05:2025, Slide 34): Every output escaped with e() -->
+                            <!-- Control 6 (A05:2025): Escape output to prevent XSS -->
                             <td><strong><?php echo e($p['tracking_number']); ?></strong></td>
                             <td><?php echo e($p['seller_name']); ?></td>
                             <td><?php echo e($p['recipient_name']); ?></td>
                             <td><?php echo e($p['recipient_phone']); ?></td>
                             <td><?php echo e($p['recipient_address']); ?></td>
                             <td><?php echo e((string)$p['parcel_weight']); ?> kg</td>
+
+                            <!-- Display assigned rider -->
                             <td>
                                 <?php if (!empty($p['rider_name'])): ?>
                                     <?php echo e($p['rider_name']); ?>
@@ -210,9 +203,11 @@ include __DIR__ . '/../header.php';
                                 <?php endif; ?>
                             </td>
                             <td><span class="badge <?php echo e($statusClass); ?>"><?php echo e($st); ?></span></td>
+
+                            <!-- Display delivery proof -->
                             <td>
                                 <?php if (isValidStoredProofFilename($p['proof_photo'])): ?>
-                                    <!-- Control 3 (A02/A08:2025, Slide 14): Served via authorised view_proof.php -->
+                                    <!-- Control 3 (A02/A08:2025): Authorised proof access -->
                                     <a href="view_proof.php?parcel_id=<?php echo (int)$p['id']; ?>" target="_blank" style="color: var(--secondary); font-size: 0.85rem; font-weight: 500;">View Photo</a>
                                 <?php else: ?>
                                     <span style="color: var(--text-muted); font-size: 0.8rem;">-</span>
@@ -221,6 +216,7 @@ include __DIR__ . '/../header.php';
                         </tr>
                     <?php endforeach; ?>
                 <?php else: ?>
+                    <!-- Display message when no parcels exist -->
                     <tr><td colspan="9" style="text-align: center; color: var(--text-muted); padding: 1.5rem;">No parcels recorded.</td></tr>
                 <?php endif; ?>
             </tbody>
@@ -228,4 +224,5 @@ include __DIR__ . '/../header.php';
     </div>
 </div>
 
+<!-- Include page footer -->
 <?php include __DIR__ . '/../footer.php'; ?>

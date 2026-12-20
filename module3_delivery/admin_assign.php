@@ -1,92 +1,72 @@
 <?php
-/**
- * module3_delivery/admin_assign.php
- * Module 3: Secure Parcel Dispatch & Rider Assignment (Owner: Member 3)
- *
- * RUBRIC & LECTURE SLIDE ALIGNMENT:
- * - Item 1a & 1b (Functionality & Data Handling):
- *     Admin assigns registered/pending parcels to active riders and records status history.
- * - Item 2a Control 2 (A01:2025 Broken Access Control & CSRF, Slides 10-13):
- *     Server-side requireRole($pdo, ..., 'admin') returns HTTP 403 for Riders/Sellers.
- *     Verifies CSRF token on POST and uses session user_id (never $_POST) for history logging.
- * - Item 2a Control 4 & Policy P5 (Logging & Accountability, Slides 51-54):
- *     Records changed_by_user_id + timestamp in parcel_status_history and logs event in audit_logs
- *     WITHOUT logging consumer personal addresses or phone numbers.
- * - Item 2a Control 5 (A05:2025 SQL Injection, Slides 30-33):
- *     All SELECT, UPDATE, and INSERT queries use PDO prepared statements.
- * - Item 2a Control 6 (A05:2025 XSS, Slides 34-37):
- *     Every database field (tracking_number, recipient_name, address, rider_name) encoded with e().
- * - Item 2b Policy P1 (Access Control):
- *     Verifies target rider exists, has role='rider', and status='active' before assigning.
- * - Item 2c & A10:2025 (Fail Closed, Slides 55-58 & 82):
- *     Atomic DB transaction (beginTransaction/commit/rollBack) + 5 safe exception handlers.
- */
 
+// Database connection
 require_once __DIR__ . '/../db.php';
 $pdo = $GLOBALS['pdo'];
 
-// ============================================================================
-// CONTROL 2 (A01:2025 & Policy P1): Server-Side Admin Role Enforcement
-// Blocks Riders, Sellers, and Public guests with HTTP 403 + audit log entry.
-// ============================================================================
+// Allow admin access only
 requireRole($pdo, '../module1_user/login.php', 'admin');
 
+// Initialize messages
 $error = '';
 $success = '';
 
+// Process form submission
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    // Take admin identity strictly from server-side session (Slide 73)
+    // Get admin ID from session
     $adminId = (int)$_SESSION['user_id'];
 
     try {
-        // Exception Handler 1 (A01:2025): Verify CSRF token on POST
+        // Exception Handler 1 : Verify CSRF token
         verify_csrf($_POST['csrf_token'] ?? null);
 
-        // Exception Handler 2 (A05/A10:2025): Validate numeric IDs strictly
+        // Exception Handler 2 : Validate numeric IDs
         $parcelId = filter_input(INPUT_POST, 'parcel_id', FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
         $riderId  = filter_input(INPUT_POST, 'rider_id', FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
 
+        // Check for invalid IDs
         if (!$parcelId || !$riderId) {
             throw new InvalidArgumentException('Please select both a valid parcel and an active rider.');
         }
 
-        // Verify target parcel exists and can be assigned (cannot reassign Delivered/Failed parcels)
+        // Check if parcel exists
         $parcelCheck = $pdo->prepare(
             'SELECT id, tracking_number, current_status FROM parcels WHERE id = :id LIMIT 1'
         );
         $parcelCheck->execute([':id' => $parcelId]);
         $parcelRow = $parcelCheck->fetch();
 
+        // Handle missing parcel
         if (!$parcelRow) {
             http_response_code(404);
             throw new RuntimeException('Selected parcel record was not found.');
         }
 
+        // Prevent reassignment of completed parcels
         if (in_array($parcelRow['current_status'], ['Delivered', 'Failed'], true)) {
             throw new InvalidArgumentException('Completed parcels (Delivered or Failed) cannot be reassigned.');
         }
 
-        // Policy P1: Verify target user is an ACTIVE rider (never assign to disabled rider or non-rider)
+        // Verify active rider
         $riderCheck = $pdo->prepare(
             "SELECT id, full_name FROM users WHERE id = :id AND role = 'rider' AND status = 'active' LIMIT 1"
         );
         $riderCheck->execute([':id' => $riderId]);
         $riderRow = $riderCheck->fetch();
 
+        // Reject invalid or inactive rider
         if (!$riderRow) {
             throw new InvalidArgumentException('Selected rider is invalid or currently disabled.');
         }
 
+        // Get rider name and tracking number
         $riderName = (string)$riderRow['full_name'];
         $trackingNumber = (string)$parcelRow['tracking_number'];
 
-        // ====================================================================
-        // A10:2025 TRANSACTION (Slide 82): Update parcel & insert status history
-        // atomically; if either fails, rollBack() keeps database consistent.
-        // ====================================================================
+        // Start database transaction
         $pdo->beginTransaction();
 
-        // Control 5 (A05:2025): Parameterised UPDATE
+        // Update parcel using prepared statement
         $updateStmt = $pdo->prepare(
             "UPDATE parcels
              SET assigned_rider_id = :rider_id, current_status = 'Assigned'
@@ -97,7 +77,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             ':parcel_id' => $parcelId,
         ]);
 
-        // Control 4 & Item 1b: Record status change with user & timestamp
+        // Record status history
         $histStmt = $pdo->prepare(
             "INSERT INTO parcel_status_history (parcel_id, status, changed_by_user_id, notes)
              VALUES (:parcel_id, 'Assigned', :changed_by_user_id, :notes)"
@@ -108,9 +88,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             ':notes'              => 'Assigned to ' . $riderName,
         ]);
 
+        // Commit transaction
         $pdo->commit();
 
-        // Policy P5 / A09:2025: Log assignment without recipient personal addresses
+        // Log assignment without personal addresses
         logAuditEvent(
             $pdo,
             'parcel.assigned',
@@ -119,14 +100,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             'Admin assigned parcel to rider_id:' . $riderId
         );
 
+        // Set success message
         $success = 'Parcel ' . $trackingNumber . ' successfully assigned to ' . $riderName . '!';
     } catch (InvalidArgumentException | RuntimeException $e) {
+        // Handle validation and runtime errors
         if ($pdo->inTransaction()) {
             $pdo->rollBack();
         }
         $error = $e->getMessage();
     } catch (PDOException $e) {
-        // Exception Handler 4 (A10:2025): Log SQL error privately, show generic message
+        // Handle database errors
         if ($pdo->inTransaction()) {
             $pdo->rollBack();
         }
@@ -134,7 +117,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         http_response_code(500);
         $error = 'Unable to assign parcel right now due to a system error. Please try again.';
     } catch (Throwable $e) {
-        // Exception Handler 5 (A10:2025): Fail closed
+        // Exception Handler : Handle unexpected errors
         if ($pdo->inTransaction()) {
             $pdo->rollBack();
         }
@@ -144,17 +127,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 
-// Fetch form dropdowns and dispatch list using PDO prepared/safe queries
+// Initialize arrays
 $activeRiders = [];
 $unassignedParcels = [];
 $allParcels = [];
 
 try {
+    // Retrieve active riders
     $ridersStmt = $pdo->query(
         "SELECT id, full_name, phone FROM users WHERE role = 'rider' AND status = 'active' ORDER BY full_name ASC"
     );
     $activeRiders = $ridersStmt->fetchAll();
 
+    // Retrieve registered or unassigned parcels
     $unassignedStmt = $pdo->query(
         "SELECT id, tracking_number, recipient_name, recipient_address
          FROM parcels
@@ -163,6 +148,7 @@ try {
     );
     $unassignedParcels = $unassignedStmt->fetchAll();
 
+    // Retrieve all parcels with seller and rider details
     $parcelsStmt = $pdo->query(
         "SELECT p.id, p.tracking_number, p.recipient_name, p.recipient_address, p.current_status,
                 s.full_name AS seller_name, r.full_name AS rider_name
@@ -173,33 +159,38 @@ try {
     );
     $allParcels = $parcelsStmt->fetchAll();
 } catch (PDOException $e) {
+    // Handle data loading errors
     error_log('[ParcelTrack Admin Assign Load Error] ' . $e->getMessage());
     if ($error === '') {
         $error = 'Unable to load dispatch records right now. Please try again later.';
     }
 }
 
+// Include page header
 include __DIR__ . '/../header.php';
 ?>
 
 <div class="card">
     <h2 class="card-title">Assign Parcels to Delivery Riders</h2>
 
+    <!-- Display error message -->
     <?php if ($error !== ''): ?>
         <div class="alert alert-danger"><?php echo e($error); ?></div>
     <?php endif; ?>
 
+    <!-- Display success message -->
     <?php if ($success !== ''): ?>
         <div class="alert alert-success"><?php echo e($success); ?></div>
     <?php endif; ?>
 
-    <!-- Assignment Form -->
+    <!-- Assignment form -->
     <form action="admin_assign.php" method="POST" style="max-width: 600px; margin-bottom: 2rem; background: #f8fafc; padding: 1.2rem; border-radius: 8px; border: 1px solid var(--border);">
-        <!-- CSRF Protection Token (A01:2025) -->
+        <!-- CSRF token (A01:2025) -->
         <input type="hidden" name="csrf_token" value="<?php echo e(csrf_token()); ?>">
 
         <h4 style="margin-bottom: 1rem; color: var(--dark);">Dispatch / Assign Parcel</h4>
 
+        <!-- Parcel selection -->
         <div class="form-group">
             <label for="parcel_id">Select Parcel</label>
             <select id="parcel_id" name="parcel_id" class="form-control" required>
@@ -212,6 +203,7 @@ include __DIR__ . '/../header.php';
             </select>
         </div>
 
+        <!-- Rider selection -->
         <div class="form-group">
             <label for="rider_id">Assign to Active Rider</label>
             <select id="rider_id" name="rider_id" class="form-control" required>
@@ -224,10 +216,11 @@ include __DIR__ . '/../header.php';
             </select>
         </div>
 
+        <!-- Submit assignment -->
         <button type="submit" class="btn btn-primary">Assign Parcel</button>
     </form>
 
-    <!-- Master List of Parcels & Current Riders -->
+    <!-- Display current dispatch status -->
     <h3 class="card-title">Current Dispatch Status</h3>
     <div class="table-responsive">
         <table class="table">
@@ -245,6 +238,7 @@ include __DIR__ . '/../header.php';
                 <?php if (count($allParcels) > 0): ?>
                     <?php foreach ($allParcels as $row): ?>
                         <?php
+                            // Set parcel status badge
                             $st = (string)$row['current_status'];
                             $statusClass = 'badge-registered';
                             if ($st === 'Assigned') $statusClass = 'badge-assigned';
@@ -253,7 +247,7 @@ include __DIR__ . '/../header.php';
                             elseif ($st === 'Failed') $statusClass = 'badge-failed';
                         ?>
                         <tr>
-                            <!-- Control 6 (A05:2025, Slide 34): All fields encoded with e() to prevent Stored XSS -->
+                            <!-- Control 6 (A05:2025): Escape output to prevent XSS -->
                             <td><strong><?php echo e($row['tracking_number']); ?></strong></td>
                             <td><?php echo e($row['seller_name']); ?></td>
                             <td><?php echo e($row['recipient_name']); ?></td>
@@ -278,4 +272,5 @@ include __DIR__ . '/../header.php';
     </div>
 </div>
 
+<!-- Include page footer -->
 <?php include __DIR__ . '/../footer.php'; ?>
