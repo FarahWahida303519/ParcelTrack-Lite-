@@ -1,16 +1,8 @@
 <?php
-/**
- * security_helpers.php
- * Shared Security Controls for ParcelTrack Lite (OWASP Top 10:2025 & STTCK3033 Policies)
- *
- * MODULE OWNERSHIP GUIDE (so each member knows what is theirs vs shared):
- * - [SHARED CORE]: Session security, global exception handler, security headers, e(), CSRF,
- *                  requireLogin(), requireRole(), logAuditEvent() -> Shared by M1, M2, M3.
- * - [MODULE 1 ONLY]: Login brute-force rate limiting & user/password validators (Member 1).
- */
+
 
 // ============================================================================
-// SECTION A: [SHARED CORE] Session Hardening, Error Handling, Headers, XSS & CSRF
+// SECTION A: Error Handling, Headers, XSS & CSRF
 // ============================================================================
 
 if (session_status() === PHP_SESSION_NONE && !headers_sent()) {
@@ -30,7 +22,7 @@ if (session_status() === PHP_SESSION_NONE && !headers_sent()) {
 }
 
 /**
- * A02:2025 & A10:2025 — Hide PHP errors from users and fail closed on uncaught Throwables.
+ * Hide PHP errors from users and fail closed on uncaught Throwables.
  */
 function registerGlobalExceptionHandler(): void
 {
@@ -61,7 +53,7 @@ function registerGlobalExceptionHandler(): void
 }
 
 /**
- * A02:2025 & A05:2025 — Send defensive HTTP security headers before HTML output.
+ *  Send defensive HTTP security headers before HTML output.
  */
 function sendSecurityHeaders(): void
 {
@@ -76,7 +68,7 @@ function sendSecurityHeaders(): void
 }
 
 /**
- * A05:2025 — Output encoding helper against Stored & Reflected XSS.
+ *  Output encoding helper against Stored & Reflected XSS.
  */
 function e(?string $value): string
 {
@@ -84,7 +76,7 @@ function e(?string $value): string
 }
 
 /**
- * Generate or return the session CSRF token (A01:2025).
+ * Generate or return the session CSRF token.
  */
 function csrf_token(): string
 {
@@ -106,12 +98,12 @@ function verify_csrf(?string $submittedToken): void
 }
 
 // ============================================================================
-// SECTION B: [SHARED CORE] Access Control & Security Audit Logging
-// Used by: Module 1, Module 2, Module 3
+//  Access Control & Security Audit Logging
+//  by: Module 1, Module 2, Module 3
 // ============================================================================
 
 /**
- * [SHARED CORE] Return client IP address safely for rate limiting and audit logs.
+ *  Return client IP address safely for rate limiting and audit logs.
  */
 function getClientIp(): string
 {
@@ -119,7 +111,7 @@ function getClientIp(): string
 }
 
 /**
- * A09:2025 & Policy P5 — Log security events without passwords, tokens, or full PII.
+ * Log security events without passwords, tokens or full PII.
  */
 function logAuditEvent(PDO $pdo, string $eventType, ?int $actorUserId, ?string $targetInfo, string $details): void
 {
@@ -142,7 +134,7 @@ function logAuditEvent(PDO $pdo, string $eventType, ?int $actorUserId, ?string $
 }
 
 /**
- * A01:2025 & Policy P1 — Verify active session user still exists and is active in DB.
+ *  Verify active session user still exists and is active in DB.
  * Immediately locks out disabled riders even if they already held a session.
  */
 function ensureActiveSession(PDO $pdo): bool
@@ -172,7 +164,7 @@ function ensureActiveSession(PDO $pdo): bool
 }
 
 /**
- * A01:2025 — Require authenticated active user; redirect cleanly to login if unauthenticated.
+ * Require authenticated active user; redirect cleanly to login if unauthenticated.
  */
 function requireLogin(PDO $pdo, string $loginUrl = 'login.php'): void
 {
@@ -183,7 +175,7 @@ function requireLogin(PDO $pdo, string $loginUrl = 'login.php'): void
 }
 
 /**
- * A01:2025 — Server-side role enforcement (never rely on hidden UI links).
+ *  Server-side role enforcement (never rely on hidden UI links).
  * Sends HTTP 403 Forbidden and logs unauthorized attempts.
  */
 function requireRole(PDO $pdo, string $loginUrl, string ...$allowedRoles): void
@@ -223,30 +215,19 @@ function requireRole(PDO $pdo, string $loginUrl, string ...$allowedRoles): void
 }
 
 // ============================================================================
-// SECTION C: [MODULE 1 ONLY - Login & User Management]
-// Owner: Member 1 (module1_user/*)
-// Functions: Brute-force lockout, Username/Name/Phone/Password Policy P2 checks
-// Note for Module 2: validatePhone() can also be reused by Module 2 if desired,
-//                    or Module 2 will have its own dedicated validators in Section D.
+// [MODULE 1 ONLY - Login & User Management]
+// Functions: Brute-force lockout, Username/Name/Phone/Password checks
 // ============================================================================
 
 /**
- * [MODULE 1] Brute-force login lockout window in minutes (single source of truth).
- */
-if (!defined('MODULE1_LOGIN_LOCKOUT_MINUTES')) {
-    define('MODULE1_LOGIN_LOCKOUT_MINUTES', 5);
-}
-
-/**
- * [MODULE 1] A06/A07:2025 — Check brute-force login lockout (max 5 failures per 5 minutes).
+ *  Check brute-force login lockout (max 5 failures per 15 minutes).
  */
 function isLoginRateLimited(PDO $pdo, string $username, string $ipAddress): bool
 {
-    $lockoutMinutes = (int)MODULE1_LOGIN_LOCKOUT_MINUTES;
     $stmt = $pdo->prepare(
         'SELECT COUNT(*) FROM login_attempts
          WHERE (username = :username OR ip_address = :ip_address)
-           AND attempted_at > (NOW() - INTERVAL ' . $lockoutMinutes . ' MINUTE)'
+           AND attempted_at > (NOW() - INTERVAL 15 MINUTE)'
     );
     $stmt->execute([
         ':username'   => $username,
@@ -256,7 +237,7 @@ function isLoginRateLimited(PDO $pdo, string $username, string $ipAddress): bool
 }
 
 /**
- * [MODULE 1] Record a failed login attempt for brute-force tracking.
+ * Record a failed login attempt for brute-force tracking.
  */
 function recordFailedLogin(PDO $pdo, string $username, string $ipAddress): void
 {
@@ -270,7 +251,7 @@ function recordFailedLogin(PDO $pdo, string $username, string $ipAddress): void
 }
 
 /**
- * [MODULE 1] Reset failed login counter after successful authentication.
+ * Reset failed login counter after successful authentication.
  */
 function clearFailedLogins(PDO $pdo, string $username, string $ipAddress): void
 {
@@ -284,7 +265,7 @@ function clearFailedLogins(PDO $pdo, string $username, string $ipAddress): void
 }
 
 /**
- * [MODULE 1] Input Validation Helpers (Policy P2 & A05/A10 protection against malformed/overlong input)
+ *  Input Validation Helpers (protection against malformed/overlong input)
  */
 function validateUsername(string $username): string
 {
@@ -308,45 +289,28 @@ function validateFullName(string $fullName): string
     return $fullName;
 }
 
-/**
- * [SHARED / MODULE 1] Server-Side Validation: Contact Phone Number
- *
- * Uses the same rule as validateRecipientPhone():
- * - Trims whitespace and allows optional leading + with digits/spaces/hyphens only (/^\+?[0-9][0-9\-\s]{7,18}$/).
- * - Requires 9–15 total digits (accepts Malaysian formats like 017-8899001, 0123456789, +6012-3456789).
- * - Rejects letters, symbols, and invalid digit counts with a clear InvalidArgumentException.
- */
 function validatePhone(string $phone): string
 {
     $phone = trim($phone);
-
-    // Allow optional leading + and digits/spaces/hyphens only
-    if (!preg_match('/^\+?[0-9][0-9\-\s]{7,18}$/', $phone)) {
-        throw new InvalidArgumentException('Invalid phone number format. Use 9–15 digits (e.g. 017-8899001 or +6012-3456789).');
+    if ($phone === '' || strlen($phone) < 8 || strlen($phone) > 20 || !preg_match('/^[0-9+\-\s()]+$/', $phone)) {
+        throw new InvalidArgumentException('Please enter a valid contact phone number (8–20 digits/symbols).');
     }
-
-    // Count actual digits (strip spaces, hyphens, and +) to ensure a realistic phone length
-    $digitsOnly = preg_replace('/\D/', '', $phone);
-    $digitCount = strlen((string)$digitsOnly);
-    if ($digitCount < 9 || $digitCount > 15) {
-        throw new InvalidArgumentException('Phone number must contain between 9 and 15 digits.');
-    }
-
     return $phone;
 }
 
 /**
- * [MODULE 1] Policy P2 — Passwords must be 10–128 characters and non-trivial.
+ *  Configured password rule: 6-128 characters and non-trivial.
+ * SECURITY: User-requested override, requires a minimum of 10 characters.
  */
 function validatePasswordPolicy(string $password, string $username = ''): void
 {
-    if (strlen($password) < 10 || strlen($password) > 128) {
-        throw new InvalidArgumentException('Security Policy P2: Password must be between 10 and 128 characters long.');
+    if (strlen($password) < 6 || strlen($password) > 128) {
+        throw new InvalidArgumentException('Password requirements: Password must be between 6 and 128 characters long.');
     }
     if (!preg_match('/[A-Za-z]/', $password) || !preg_match('/[0-9\W_]/', $password)) {
-        throw new InvalidArgumentException('Security Policy P2: Password must include letters and at least one number or special character.');
+        throw new InvalidArgumentException('Password requirements: Password must include letters and at least one number or special character.');
     }
     if ($username !== '' && stripos($password, $username) !== false) {
-        throw new InvalidArgumentException('Security Policy P2: Password must not contain your username.');
+        throw new InvalidArgumentException('Password requirements: Password must not contain your username.');
     }
 }

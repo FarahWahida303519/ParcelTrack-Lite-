@@ -44,7 +44,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if (isLoginRateLimited($pdo, $usernameInput, $ip)) {
             logAuditEvent($pdo, 'login.locked_out', null, $usernameInput, 'Login blocked due to repeated failed attempts');
             http_response_code(429);
-            throw new RuntimeException('Too many failed login attempts. Please wait ' . MODULE1_LOGIN_LOCKOUT_MINUTES . ' minutes before trying again.');
+            throw new RuntimeException('Too many failed login attempts. Please wait 15 minutes before trying again.');
         }
 
         // Retrieve user account
@@ -106,14 +106,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             header('Location: ../index.php');
         }
         exit;
-    } catch (InvalidArgumentException | RuntimeException $e) {
-        // Handle login errors
-        $error = $e->getMessage();
     } catch (PDOException $e) {
         // Handle database errors
         error_log('[ParcelTrack Login DB Error] ' . $e->getMessage());
         http_response_code(500);
         $error = 'Unable to process login right now. Please try again later.';
+    } catch (InvalidArgumentException | RuntimeException $e) {
+        // Handle login errors
+        $error = $e->getMessage();
     } catch (Throwable $e) {
         // Handle unexpected errors
         error_log('[ParcelTrack Login Unexpected Error] ' . $e->getMessage());

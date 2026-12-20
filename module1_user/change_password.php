@@ -65,11 +65,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         logAuditEvent($pdo, 'password.changed', $userId, $username, 'User updated account password');
 
         $success = 'Password updated successfully!';
-    } catch (InvalidArgumentException | RuntimeException $e) {
-        if ($pdo->inTransaction()) {
-            $pdo->rollBack();
-        }
-        $error = $e->getMessage();
     } catch (PDOException $e) {
         if ($pdo->inTransaction()) {
             $pdo->rollBack();
@@ -77,6 +72,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         error_log('[ParcelTrack Change Password DB Error] ' . $e->getMessage());
         http_response_code(500);
         $error = 'Unable to update password right now. Please try again later.';
+    } catch (InvalidArgumentException | RuntimeException $e) {
+        if ($pdo->inTransaction()) {
+            $pdo->rollBack();
+        }
+        $error = $e->getMessage();
     } catch (Throwable $e) {
         if ($pdo->inTransaction()) {
             $pdo->rollBack();
