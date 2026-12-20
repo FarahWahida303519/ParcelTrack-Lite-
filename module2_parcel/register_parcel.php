@@ -13,7 +13,7 @@ $pdo = $GLOBALS['pdo'];
 // Only active 'seller' accounts may register parcels.
 // Non-sellers (Rider/Admin) receive HTTP 403 Forbidden + audit log entry.
 // ============================================================================
-requireRole($pdo, '../module1_user/login.php', 'seller');
+requireRole($pdo, '../module1_user/login.php', 'seller');// SECURITY: Enforce role-based access control for sellers only
 
 $error = '';
 $successTracking = '';
