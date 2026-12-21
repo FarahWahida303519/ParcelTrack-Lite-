@@ -17,7 +17,7 @@ if ($arguments !== [] && $arguments !== ['--apply']) {
 }
 $apply = $arguments === ['--apply'];
 
-require_once __DIR__ . '/../db.php';
+require_once __DIR__ . '/../db/db.php';
 $pdo = $GLOBALS['pdo'];
 
 // SECURITY: Use delivery history, never parcel creation time, for the retention clock.

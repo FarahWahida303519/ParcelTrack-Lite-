@@ -1,5 +1,5 @@
 <?php
-require_once __DIR__ . "/db.php";
+require_once __DIR__ . "/db/db.php";
 include __DIR__ . "/header.php";
 ?>
 

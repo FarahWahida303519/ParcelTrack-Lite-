@@ -1,6 +1,6 @@
 <?php
 /**
- * db.php - Hardened Database Connection & Session Initialization
+ * db/db.php - Hardened Database Connection & Session Initialization
  *
  * Security Controls:
  * - A02/A10:2025: Disables raw error output; logs DB errors privately and fails closed with generic UI message.
@@ -8,7 +8,7 @@
  * - Policy P4: Reads DB settings from environment variables when provided (never leaks secrets in UI).
  */
 
-require_once __DIR__ . '/security_helpers.php';
+require_once __DIR__ . '/../security_helpers.php';
 registerGlobalExceptionHandler();
 
 mysqli_report(MYSQLI_REPORT_OFF);
@@ -35,7 +35,7 @@ try {
         }
         mysqli_select_db($conn, $db_name);
 
-        $sql_file = __DIR__ . '/database.sql';
+        $sql_file = __DIR__ . '/../database.sql';
         if (file_exists($sql_file)) {
             $sql_content = file_get_contents($sql_file);
             if ($sql_content !== false) {

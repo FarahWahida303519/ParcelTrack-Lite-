@@ -40,13 +40,13 @@ cd ParcelTrack-Lite-
    *(This automatically creates `parceltrack_db`, all required relational tables, and pre-loads demo accounts).*
 
 > **Note on Database Connection:**  
-> Database credentials are configured in [`db.php`](db.php):
+> Database credentials are configured in [`db/db.php`](db/db.php):
 > * **Host:** `localhost`
 > * **Database Name:** `parceltrack_db`
 > * **Username:** `root`
 > * **Password:** `""` *(empty; local development default)*
 >
-> Override these defaults using `PARCELTRACK_DB_HOST`, `PARCELTRACK_DB_NAME`, `PARCELTRACK_DB_USER` and `PARCELTRACK_DB_PASS`. Keep credentials outside source code. For deployment, use a dedicated database account with only the permissions the application needs; database/table creation in `db.php` also needs to be moved to an installation step.
+> Override these defaults using `PARCELTRACK_DB_HOST`, `PARCELTRACK_DB_NAME`, `PARCELTRACK_DB_USER` and `PARCELTRACK_DB_PASS`. Keep credentials outside source code. For deployment, use a dedicated database account with only the permissions the application needs; database/table creation in `db/db.php` also needs to be moved to an installation step.
 
 ---
 
@@ -101,9 +101,7 @@ Sellers can use self-registration; admins can create riders through the applicat
 ParcelTrack-Lite-/
 │
 ├── database.sql                  # MySQL schema, foreign keys, and seed data
-├── db.php                        # Shared database connection and session handler
 ├── security_helpers.php          # Shared security helpers: sessions, access control, CSRF, output encoding, and audit logging
-├── style.css                     # Responsive styles
 ├── header.php                    # Shared navigation with role-based links
 ├── footer.php                    # Shared footer
 ├── index.php                     # Landing page with public tracking search
@@ -113,6 +111,12 @@ ParcelTrack-Lite-/
 ├── Rubric_Project_STTCK3033_ParcelTrack (1).docx.pdf # Project rubric
 │
 ├── uploads/                      # Project upload folder; private proof storage is configured separately
+│
+├── css/                         # Shared stylesheets
+│   └── style.css                # Responsive styles
+│
+├── db/                          # Database connection
+│   └── db.php                   # Shared database connection and session initialization
 │
 ├── module1_user/                 # [MEMBER 1] Login and User Management
 │   ├── login.php                 # Login with role-based redirection

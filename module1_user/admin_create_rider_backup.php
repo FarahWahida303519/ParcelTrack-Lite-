@@ -1,7 +1,7 @@
 <?php
 // Admin rider account creation and status management
 
-require_once __DIR__ . '/../db.php';
+require_once __DIR__ . '/../db/db.php';
 $pdo = $GLOBALS['pdo'];
 
 // Restrict access to admin users only
