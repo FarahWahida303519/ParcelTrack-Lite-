@@ -1,20 +1,10 @@
 <?php
-/**
- * security_helpers.php
- * Shared Security Controls for ParcelTrack Lite (OWASP Top 10:2025 & STTCK3033 Policies)
- *
- * MODULE OWNERSHIP GUIDE (so each member knows what is theirs vs shared):
- * - [SHARED CORE]: Session security, global exception handler, security headers, e(), CSRF,
- *                  requireLogin(), requireRole(), logAuditEvent() -> Shared by M1, M2, M3.
- * - [MODULE 1 ]: Login brute-force rate limiting & user/password validators (Member 1).
- */
-
 // ============================================================================
-//  Error Handling, Headers, XSS & CSRF
+// SECTION A: Shared Session Security, Error Handling, Headers, XSS and CSRF
 // ============================================================================
 
 if (session_status() === PHP_SESSION_NONE && !headers_sent()) {
-    // Hardened session cookie flags (A02:2025 Security Misconfiguration)
+    // Session security
     $isHttps = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off');
     ini_set('session.use_strict_mode', '1');
     ini_set('session.use_only_cookies', '1');
@@ -22,16 +12,14 @@ if (session_status() === PHP_SESSION_NONE && !headers_sent()) {
         'lifetime' => 0,
         'path'     => '/',
         'domain'   => '',
-        'secure'   => $isHttps, // True on HTTPS; works on local XAMPP HTTP
-        'httponly' => true,     // Blocks JavaScript document.cookie theft (XSS protection)
-        'samesite' => 'Lax',    // Mitigates CSRF on cross-site requests
+        'secure'   => $isHttps, 
+        'httponly' => true,     
+        'samesite' => 'Lax',    
     ]);
     session_start();
 }
 
-/**
- *  Hide PHP errors from users and fail closed on uncaught Throwables.
- */
+// Global exception handling
 function registerGlobalExceptionHandler(): void
 {
     ini_set('display_errors', '0');
@@ -40,7 +28,7 @@ function registerGlobalExceptionHandler(): void
     ini_set('expose_php', '0');
 
     set_exception_handler(function (Throwable $e): void {
-        // Log full technical details privately on the server only 
+        // Log server errors
         error_log('[ParcelTrack Uncaught Exception] ' . $e->getMessage() . ' in ' . $e->getFile() . ':' . $e->getLine());
 
         if (!headers_sent()) {
@@ -48,7 +36,7 @@ function registerGlobalExceptionHandler(): void
             header('Content-Type: text/html; charset=UTF-8');
         }
 
-        // Fail closed with a generic message; never expose SQL errors or stack traces
+        // Display a generic error message
         echo "<!DOCTYPE html><html lang='en'><head><meta charset='UTF-8'><title>System Error</title></head>"
            . "<body style='font-family:Segoe UI,sans-serif;background:#f1f5f9;padding:3rem;'>"
            . "<div style='max-width:520px;margin:0 auto;background:#fff;padding:2rem;border-radius:8px;border:1px solid #fecaca;'>"
@@ -60,9 +48,7 @@ function registerGlobalExceptionHandler(): void
     });
 }
 
-/**
- * Send defensive HTTP security headers before HTML output.
- */
+// Security headers
 function sendSecurityHeaders(): void
 {
     if (headers_sent()) {
@@ -71,21 +57,17 @@ function sendSecurityHeaders(): void
     header('X-Content-Type-Options: nosniff');
     header('X-Frame-Options: DENY');
     header('Referrer-Policy: strict-origin-when-cross-origin');
-    // Blocks inline <script> execution (second layer of defense against XSS)
+    // Restrict script execution
     header("Content-Security-Policy: default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; img-src 'self' data:; form-action 'self'; frame-ancestors 'none';");
 }
 
-/**
- * Output encoding helper against Stored & Reflected XSS.
- */
+// HTML output encoding
 function e(?string $value): string
 {
     return htmlspecialchars((string)$value, ENT_QUOTES | ENT_HTML5, 'UTF-8');
 }
 
-/**
- * Generate or return the session CSRF token
- */
+// Generate CSRF token
 function csrf_token(): string
 {
     if (empty($_SESSION['csrf_token'])) {
@@ -94,9 +76,7 @@ function csrf_token(): string
     return $_SESSION['csrf_token'];
 }
 
-/**
- * Verify submitted CSRF token in constant time, throws RuntimeException on failure.
- */
+// Verify CSRF token
 function verify_csrf(?string $submittedToken): void
 {
     $sessionToken = $_SESSION['csrf_token'] ?? '';
@@ -106,21 +86,17 @@ function verify_csrf(?string $submittedToken): void
 }
 
 // ============================================================================
-//  Access Control & Security Audit Logging
-// Used by: Module 1, Module 2, Module 3
+// SECTION B: Shared Access Control and Audit Logging
+// Used by Module 1, Module 2 and Module 3
 // ============================================================================
 
-/**
- *  Return client IP address safely for rate limiting and audit logs.
- */
+// Retrieve client IP address
 function getClientIp(): string
 {
     return substr((string)($_SERVER['REMOTE_ADDR'] ?? 'unknown'), 0, 45);
 }
 
-/**
- * Log security events without passwords, tokens
- */
+// Record security audit events
 function logAuditEvent(PDO $pdo, string $eventType, ?int $actorUserId, ?string $targetInfo, string $details): void
 {
     try {
@@ -136,15 +112,12 @@ function logAuditEvent(PDO $pdo, string $eventType, ?int $actorUserId, ?string $
             ':details'       => substr($details, 0, 255),
         ]);
     } catch (Throwable $e) {
-        // Never crash main flow or expose DB details if audit logging fails; record in server log
+        // Handle audit logging errors
         error_log('[ParcelTrack Audit Log Error] ' . $e->getMessage());
     }
 }
 
-/**
- *  Verify active session user still exists and is active in DB.
- * Immediately locks out disabled riders even if they already held a session.
- */
+	// Verify active user account
 function ensureActiveSession(PDO $pdo): bool
 {
     if (empty($_SESSION['user_id'])) {
@@ -162,7 +135,7 @@ function ensureActiveSession(PDO $pdo): bool
             }
             return false;
         }
-        // Keep session role synced with authoritative DB value
+        // Update session role
         $_SESSION['role'] = $user['role'];
         return true;
     } catch (Throwable $e) {
@@ -171,9 +144,7 @@ function ensureActiveSession(PDO $pdo): bool
     }
 }
 
-/**
- * Require authenticated active user; redirect cleanly to login if unauthenticated.
- */
+// Require user authentication
 function requireLogin(PDO $pdo, string $loginUrl = 'login.php'): void
 {
     if (!ensureActiveSession($pdo)) {
@@ -182,10 +153,7 @@ function requireLogin(PDO $pdo, string $loginUrl = 'login.php'): void
     }
 }
 
-/**
- * Server-side role enforcement (never rely on hidden UI links).
- * Sends HTTP 403 Forbidden and logs unauthorized attempts.
- */
+// Enforce role-based access control
 function requireRole(PDO $pdo, string $loginUrl, string ...$allowedRoles): void
 {
     if (empty($_SESSION['user_id'])) {
@@ -223,12 +191,11 @@ function requireRole(PDO $pdo, string $loginUrl, string ...$allowedRoles): void
 }
 
 // ============================================================================
-//  [MODULE 1 ONLY - Login & User Management]
+// SECTION C: Module 1 - Login and User Management
+// Owner: Member 1
 // ============================================================================
 
-/**
- *  Check brute-force login lockout (max 5 failures per 15 minutes).
- */
+// Check login rate limit
 function isLoginRateLimited(PDO $pdo, string $username, string $ipAddress): bool
 {
     $stmt = $pdo->prepare(
@@ -243,9 +210,7 @@ function isLoginRateLimited(PDO $pdo, string $username, string $ipAddress): bool
     return ((int)$stmt->fetchColumn()) >= 5;
 }
 
-/**
- * Record a failed login attempt for brute-force tracking.
- */
+// Record failed login attempt
 function recordFailedLogin(PDO $pdo, string $username, string $ipAddress): void
 {
     $stmt = $pdo->prepare(
@@ -257,9 +222,7 @@ function recordFailedLogin(PDO $pdo, string $username, string $ipAddress): void
     ]);
 }
 
-/**
- * Reset failed login counter after successful authentication.
- */
+// Clear failed login attempts
 function clearFailedLogins(PDO $pdo, string $username, string $ipAddress): void
 {
     $stmt = $pdo->prepare(
@@ -271,9 +234,7 @@ function clearFailedLogins(PDO $pdo, string $username, string $ipAddress): void
     ]);
 }
 
-/**
- * Input Validation Helpers 
- */
+// Input validation functions
 function validateUsername(string $username): string
 {
     $username = trim($username);
@@ -305,10 +266,7 @@ function validatePhone(string $phone): string
     return $phone;
 }
 
-/**
- *Configured password rule: 6-128 characters and non-trivial.
- * SECURITY: User-requested override, requires a minimum of 10 characters.
- */
+// Validate password requirements
 function validatePasswordPolicy(string $password, string $username = ''): void
 {
     if (strlen($password) < 6 || strlen($password) > 128) {
