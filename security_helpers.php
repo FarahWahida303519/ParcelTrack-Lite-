@@ -269,8 +269,8 @@ function validatePhone(string $phone): string
 // Validate password requirements
 function validatePasswordPolicy(string $password, string $username = ''): void
 {
-    if (strlen($password) < 6 || strlen($password) > 128) {
-        throw new InvalidArgumentException('Password requirements: Password must be between 6 and 128 characters long.');
+    if (strlen($password) < 10 || strlen($password) > 128) {
+        throw new InvalidArgumentException('Password requirements: Password must be between 10 and 128 characters long.');
     }
     if (!preg_match('/[A-Za-z]/', $password) || !preg_match('/[0-9\W_]/', $password)) {
         throw new InvalidArgumentException('Password requirements: Password must include letters and at least one number or special character.');
