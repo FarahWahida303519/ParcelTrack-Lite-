@@ -4,9 +4,10 @@
 require_once __DIR__ . '/../db/db.php';
 $pdo = $GLOBALS['pdo'];
 
-// Check user authentication
+// A01: Authentication Check
 requireLogin($pdo, 'login.php');
 
+// Item 2b - Policy P1: Account Ownership
 $userId = (int)$_SESSION['user_id'];
 $username = (string)($_SESSION['username'] ?? '');
 $error = '';
@@ -18,7 +19,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $confirmPassword = (string)($_POST['confirm_password'] ?? '');
 
     try {
-        // Verify CSRF token
+        // A01: CSRF Protection
         verify_csrf($_POST['csrf_token'] ?? null);
 
         // Validate password input
@@ -26,30 +27,34 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             throw new InvalidArgumentException('All password fields are required.');
         }
 
+        // Item 2b - Policy P2: Password Requirements
         validatePasswordPolicy($newPassword, $username);
 
         if ($newPassword !== $confirmPassword) {
             throw new InvalidArgumentException('New passwords do not match.');
         }
 
-        // Retrieve current password hash
+        // Item 2a - A05: SQL Injection Prevention (retrieve current password hash)
         $stmt = $pdo->prepare('SELECT password FROM users WHERE id = :id LIMIT 1');
         $stmt->execute([':id' => $userId]);
         $user = $stmt->fetch();
 
-        // Verify current password
+        // A07: Current Password Verification
         if (!$user || !password_verify($currentPassword, (string)$user['password'])) {
             logAuditEvent($pdo, 'password.change_failed', $userId, $username, 'Incorrect current password entered');
             throw new RuntimeException('Incorrect current password.');
         }
 
+        // Policy P2: Prevent Current Password Reuse
         if (password_verify($newPassword, (string)$user['password'])) {
             throw new InvalidArgumentException('New password must be different from your current password.');
         }
-
+        
+        // Item 2a - A04: Argon2id Password Hashing
         $newHash = password_hash($newPassword, PASSWORD_ARGON2ID);
 
         $pdo->beginTransaction();
+        // A05: SQL Injection Prevention
         $updateStmt = $pdo->prepare('UPDATE users SET password = :password WHERE id = :id');
         $updateStmt->execute([
             ':password' => $newHash,
@@ -57,15 +62,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         ]);
         $pdo->commit();
 
-        // Regenerate session ID after password change
+        // A07: Session Security (regenerate session ID after password change)
         session_regenerate_id(true);
         $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
 
-        // Log password change
+        // Item 2b - Policy P5: Audit Logging
         logAuditEvent($pdo, 'password.changed', $userId, $username, 'User updated account password');
 
         $success = 'Password updated successfully!';
     } catch (PDOException $e) {
+        // Item 2c - A10: Database Exception Handling
         if ($pdo->inTransaction()) {
             $pdo->rollBack();
         }
@@ -73,11 +79,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         http_response_code(500);
         $error = 'Unable to update password right now. Please try again later.';
     } catch (InvalidArgumentException | RuntimeException $e) {
+        // Item 2c: Validation and Runtime Error Handling
         if ($pdo->inTransaction()) {
             $pdo->rollBack();
         }
         $error = $e->getMessage();
     } catch (Throwable $e) {
+        // Item 2c - A10: Unexpected Error Handling
         if ($pdo->inTransaction()) {
             $pdo->rollBack();
         }
@@ -95,6 +103,7 @@ include __DIR__ . '/../header.php';
         <h2 class="card-title" style="text-align: center;">Change Password</h2>
 
         <?php if ($error !== ''): ?>
+            <!-- A05: XSS Prevention -->
             <div class="alert alert-danger"><?php echo e($error); ?></div>
         <?php endif; ?>
 
@@ -103,6 +112,7 @@ include __DIR__ . '/../header.php';
         <?php endif; ?>
 
         <form action="change_password.php" method="POST" autocomplete="off">
+            <!-- A01: CSRF Protection -->
             <input type="hidden" name="csrf_token" value="<?php echo e(csrf_token()); ?>">
 
             <div class="form-group">

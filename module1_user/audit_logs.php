@@ -4,9 +4,10 @@
 require_once __DIR__ . '/../db/db.php';
 $pdo = $GLOBALS['pdo'];
 
-// Restrict access to admin users only
+// Item 2a - A01: Role-Based Access Control (admin-only access)
 requireRole($pdo, 'login.php', 'admin');
 
+// Allowed Security Event Types
 $allowedEvents = [
     'login.success',
     'login.failed',
@@ -26,11 +27,13 @@ $error = '';
 $logs = [];
 
 try {
+    // Allow-list Input Validation
     if ($eventFilter !== '' && !in_array($eventFilter, $allowedEvents, true)) {
         throw new InvalidArgumentException('Invalid audit log filter selected.');
     }
 
     if ($eventFilter !== '') {
+        // Item 2a - A05: SQL Injection Prevention
         $stmt = $pdo->prepare(
             'SELECT a.id, a.event_type, a.target_info, a.ip_address, a.details, a.created_at, u.username AS actor_username
              FROM audit_logs a
@@ -49,15 +52,19 @@ try {
              LIMIT 100'
         );
     }
+    // Item 2b - A09 & Policy P5: Retrieve Security Audit Logs
     $logs = $stmt->fetchAll();
 } catch (InvalidArgumentException $e) {
+     // Item 2c: Validation Error Handling
     $error = $e->getMessage();
     $eventFilter = '';
 } catch (PDOException $e) {
+    // Item 2c - A10: Database Exception Handling
     error_log('[ParcelTrack Audit Logs DB Error] ' . $e->getMessage());
     http_response_code(500);
     $error = 'Unable to retrieve security audit logs right now.';
 } catch (Throwable $e) {
+    // Item 2c - A10: Unexpected Error Handling
     error_log('[ParcelTrack Audit Logs Unexpected Error] ' . $e->getMessage());
     http_response_code(500);
     $error = 'An unexpected error occurred while loading audit logs.';
@@ -77,6 +84,7 @@ include __DIR__ . '/../header.php';
     </div>
 
     <?php if ($error !== ''): ?>
+        <!-- A05: XSS Prevention -->
         <div class="alert alert-danger"><?php echo e($error); ?></div>
     <?php endif; ?>
 
@@ -119,6 +127,7 @@ include __DIR__ . '/../header.php';
                             }
                         ?>
                         <tr>
+                            <!-- A05: XSS Prevention through Output Encoding -->
                             <td><?php echo e($log['created_at']); ?></td>
                             <td><span class="badge <?php echo e($badgeClass); ?>"><?php echo e($log['event_type']); ?></span></td>
                             <td><?php echo $log['actor_username'] ? e($log['actor_username']) : '<span style="color:var(--text-muted);">-</span>'; ?></td>

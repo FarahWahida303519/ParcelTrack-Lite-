@@ -4,7 +4,7 @@
 require_once __DIR__ . '/../db/db.php';
 $pdo = $GLOBALS['pdo'];
 
-// Restrict access to admin users only
+// Item 2a - A01: Role-Based Access Control (admin-only access)
 requireRole($pdo, 'login.php', 'admin');
 
 $error = '';
@@ -18,7 +18,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $adminId = (int)$_SESSION['user_id'];
 
     try {
-        // Verify CSRF token
+        // A01: CSRF Protection
         verify_csrf($_POST['csrf_token'] ?? null);
 
         if ($action === 'create_rider') {
@@ -33,22 +33,25 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $username = validateUsername($usernameInput);
             $phone    = validatePhone($phoneInput);
 
-            // Validate password requirements
+            // Item 2b - Policy P2: Password Requirements
             validatePasswordPolicy($password, $username);
             if ($password !== $confirm) {
                 throw new InvalidArgumentException('Passwords do not match. Please re-type carefully.');
             }
 
-            // Check duplicate username using prepared statement
+            // Item 2a - A05: SQL Injection Prevention (check duplicate username)
             $checkStmt = $pdo->prepare('SELECT id FROM users WHERE username = :username LIMIT 1');
             $checkStmt->execute([':username' => $username]);
             if ($checkStmt->fetch()) {
                 throw new InvalidArgumentException('That username is already in use. Please assign a unique username.');
             }
 
+            // Item 2a - A04: Argon2id Password Hashing
             $passwordHash = password_hash($password, PASSWORD_ARGON2ID);
 
             $pdo->beginTransaction();
+            // Item 2b - Policy P1: Least Privilege (assign rider role)
+            // A05: SQL Injection Prevention
             $insertStmt = $pdo->prepare(
                 "INSERT INTO users (username, password, full_name, role, phone, status)
                  VALUES (:username, :password, :full_name, 'rider', :phone, 'active')"
@@ -61,20 +64,23 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             ]);
             $pdo->commit();
 
-            // Log rider account creation
+            // Item 2b - Policy P5: Rider Account Creation Logging
             logAuditEvent($pdo, 'rider.created', $adminId, $username, 'Admin created new active rider account');
 
             $success = 'Rider account for "' . $fullName . '" (@' . $username . ') created successfully. Share the initial password with the rider securely.';
             $fullNameInput = $usernameInput = $phoneInput = '';
         } elseif ($action === 'toggle_status') {
-            // Update rider account status
+            // Item 2b - Policy P1: Rider Account Status Management
             $riderId   = filter_var($_POST['rider_id'] ?? null, FILTER_VALIDATE_INT);
             $newStatus = (string)($_POST['new_status'] ?? '');
 
+            // Rider ID and Status Validation
             if (!$riderId || !in_array($newStatus, ['active', 'disabled'], true)) {
                 throw new InvalidArgumentException('Invalid rider status request.');
             }
 
+            // A05: SQL Injection Prevention
+            // Policy P1: Restrict Updates to Rider Accounts
             $updateStmt = $pdo->prepare(
                 "UPDATE users SET status = :status WHERE id = :id AND role = 'rider'"
             );
@@ -87,6 +93,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 throw new RuntimeException('Rider account not found or status unchanged.');
             }
 
+            // Item 2b - Policy P5: Rider Status Change Logging
             logAuditEvent(
                 $pdo,
                 'rider.status_changed',
@@ -100,6 +107,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             throw new InvalidArgumentException('Unsupported operation requested.');
         }
     }  catch (PDOException $e) {
+        // Item 2c - A10: Database Exception Handling
         if ($pdo->inTransaction()) {
             $pdo->rollBack();
         }
@@ -111,11 +119,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $error = 'Unable to complete the rider operation right now.';
         }
     } catch (InvalidArgumentException | RuntimeException $e) {
+        // Item 2c: Validation and Runtime Error Handling
         if ($pdo->inTransaction()) {
             $pdo->rollBack();
         }
         $error = $e->getMessage();
     } catch (Throwable $e) {
+        // Item 2c - A10: Unexpected Error Handling
         if ($pdo->inTransaction()) {
             $pdo->rollBack();
         }
@@ -136,6 +146,7 @@ try {
     );
     $riders = $ridersStmt->fetchAll();
 } catch (PDOException $e) {
+    // Item 2c - A10: Rider Retrieval Error Handling
     error_log('[ParcelTrack Load Riders Error] ' . $e->getMessage());
     if ($error === '') {
         $error = 'Unable to load the rider directory at this moment.';
@@ -152,6 +163,7 @@ include __DIR__ . '/../header.php';
     </p>
 
     <?php if ($error !== ''): ?>
+        <!-- A05: XSS Prevention -->
         <div class="alert alert-danger"><?php echo e($error); ?></div>
     <?php endif; ?>
 
@@ -160,6 +172,7 @@ include __DIR__ . '/../header.php';
     <?php endif; ?>
 
     <form action="admin_create_rider.php" method="POST" autocomplete="off">
+        <!-- A01: CSRF Protection -->
         <input type="hidden" name="csrf_token" value="<?php echo e(csrf_token()); ?>">
         <input type="hidden" name="action" value="create_rider">
 
@@ -234,6 +247,7 @@ include __DIR__ . '/../header.php';
                 <?php if (count($riders) > 0): ?>
                     <?php foreach ($riders as $r): ?>
                         <tr>
+                            <!-- A05: XSS Prevention through Output Encoding -->
                             <td><?php echo e((string)$r['id']); ?></td>
                             <td><strong><?php echo e($r['full_name']); ?></strong></td>
                             <td><code><?php echo e($r['username']); ?></code></td>
@@ -247,6 +261,7 @@ include __DIR__ . '/../header.php';
                             </td>
                             <td>
                                 <form action="admin_create_rider.php" method="POST" style="display:inline;">
+                                    <!-- A01: CSRF Protection -->
                                     <input type="hidden" name="csrf_token" value="<?php echo e(csrf_token()); ?>">
                                     <input type="hidden" name="action" value="toggle_status">
                                     <input type="hidden" name="rider_id" value="<?php echo e((string)$r['id']); ?>">

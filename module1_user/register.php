@@ -17,7 +17,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $confirm       = (string)($_POST['confirm_password'] ?? '');
 
     try {
-        // Verify CSRF token
+        // A01: CSRF Protection
         verify_csrf($_POST['csrf_token'] ?? null);
 
         // Validate user input
@@ -25,26 +25,27 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $fullName = validateFullName($fullNameInput);
         $phone    = validatePhone($phoneInput);
 
-        // Validate password requirements
+        // Item 2b - Policy P2: Password Requirements
         validatePasswordPolicy($password, $username);
         if ($password !== $confirm) {
             throw new InvalidArgumentException('Passwords do not match. Please re-type carefully.');
         }
 
-        // Check duplicate username using parameterised query
+        // Item 2a - A05: SQL Injection Prevention (check duplicate username)
         $checkStmt = $pdo->prepare('SELECT id FROM users WHERE username = :username LIMIT 1');
         $checkStmt->execute([':username' => $username]);
         if ($checkStmt->fetch()) {
             throw new InvalidArgumentException('Username is already taken. Please choose another.');
         }
 
-        // Hash password using Argon2id
+        // Item 2a - A04: Argon2id Password Hashing
         $passwordHash = password_hash($password, PASSWORD_ARGON2ID);
 
         // Begin database transaction
         $pdo->beginTransaction();
-
-        // Assign seller role by default
+        
+        // Item 2b - Policy P1: Least Privilege (assign seller role by default)
+        // A05: SQL Injection Prevention
         $insertStmt = $pdo->prepare(
             "INSERT INTO users (username, password, full_name, role, phone, status)
              VALUES (:username, :password, :full_name, 'seller', :phone, 'active')"
@@ -59,7 +60,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $newUserId = (int)$pdo->lastInsertId();
         $pdo->commit();
 
-        // Log seller registration
+        // Item 2b - Policy P5: Audit Logging
         logAuditEvent($pdo, 'seller.registered', $newUserId, $username, 'New seller account self-registered');
 
         header('Location: login.php?registered=1');
@@ -68,7 +69,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if ($pdo->inTransaction()) {
             $pdo->rollBack();
         }
-        // Handle database errors
+        // Item 2c - A10: Exception Handling
         error_log('[ParcelTrack Register DB Error] ' . $e->getMessage());
         if ($e->getCode() === '23000') {
             $error = 'Username is already taken. Please choose another.';
@@ -77,11 +78,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $error = 'Registration could not be completed due to a system error. Please try again.';
         }
     } catch (InvalidArgumentException | RuntimeException $e) {
+        // Item 2c: Validation and Runtime Error Handling
         if ($pdo->inTransaction()) {
             $pdo->rollBack();
         }
         $error = $e->getMessage();
     } catch (Throwable $e) {
+        // Item 2c - A10: Unexpected Error Handling
         if ($pdo->inTransaction()) {
             $pdo->rollBack();
         }
@@ -99,6 +102,7 @@ include __DIR__ . '/../header.php';
         <h2 class="card-title" style="text-align: center;">Seller Self-Registration</h2>
 
         <?php if ($error !== ''): ?>
+        <!-- A05: XSS Prevention -->
         <div class="alert alert-danger"><?php echo e($error); ?></div>
         <?php endif; ?>
 

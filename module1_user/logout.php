@@ -5,13 +5,16 @@ require_once __DIR__ . '/../db/db.php';
 $pdo = $GLOBALS['pdo'];
 
 try {
+    // A01: POST Request Enforcement
     if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
         header('Location: login.php?error=logout_invalid');
         exit;
     }
-
+    
+    // A01: CSRF Protection
     verify_csrf($_POST['csrf_token'] ?? null);
 
+    // Item 2b - Policy P5: Logout Logging
     if (!empty($_SESSION['user_id'])) {
         logAuditEvent(
             $pdo,
@@ -22,10 +25,10 @@ try {
         );
     }
 
-    // Clear all session variables
+    // A07: Clear Session Variables
     $_SESSION = [];
 
-    // Expire the session cookie in the browser
+    // A07: Expire Session Cookie
     if (ini_get('session.use_cookies')) {
         $params = session_get_cookie_params();
         setcookie(
@@ -39,7 +42,7 @@ try {
         );
     }
 
-    // Destroy server-side session storage
+    // Item 2a - A07: Session Termination
     if (session_status() === PHP_SESSION_ACTIVE) {
         session_destroy();
     }
@@ -47,6 +50,7 @@ try {
     header('Location: login.php?logged_out=1');
     exit;
 } catch (Throwable $e) {
+    // Item 2c - A10: Exception Handling
     error_log('[ParcelTrack Logout Error] ' . $e->getMessage());
     header('Location: login.php?error=logout_invalid');
     exit;
