@@ -99,12 +99,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         } else {
             throw new InvalidArgumentException('Unsupported operation requested.');
         }
-    } catch (InvalidArgumentException | RuntimeException $e) {
-        if ($pdo->inTransaction()) {
-            $pdo->rollBack();
-        }
-        $error = $e->getMessage();
-    } catch (PDOException $e) {
+    }  catch (PDOException $e) {
         if ($pdo->inTransaction()) {
             $pdo->rollBack();
         }
@@ -115,6 +110,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             http_response_code(500);
             $error = 'Unable to complete the rider operation right now.';
         }
+    } catch (InvalidArgumentException | RuntimeException $e) {
+        if ($pdo->inTransaction()) {
+            $pdo->rollBack();
+        }
+        $error = $e->getMessage();
     } catch (Throwable $e) {
         if ($pdo->inTransaction()) {
             $pdo->rollBack();

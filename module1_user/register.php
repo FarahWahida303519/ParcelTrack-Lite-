@@ -64,11 +64,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         header('Location: login.php?registered=1');
         exit;
-    } catch (InvalidArgumentException | RuntimeException $e) {
-        if ($pdo->inTransaction()) {
-            $pdo->rollBack();
-        }
-        $error = $e->getMessage();
     } catch (PDOException $e) {
         if ($pdo->inTransaction()) {
             $pdo->rollBack();
@@ -81,6 +76,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             http_response_code(500);
             $error = 'Registration could not be completed due to a system error. Please try again.';
         }
+    } catch (InvalidArgumentException | RuntimeException $e) {
+        if ($pdo->inTransaction()) {
+            $pdo->rollBack();
+        }
+        $error = $e->getMessage();
     } catch (Throwable $e) {
         if ($pdo->inTransaction()) {
             $pdo->rollBack();
